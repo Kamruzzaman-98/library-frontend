@@ -56,7 +56,7 @@ const fetchAll = async () => {
   loading.value = true;
   try {
     const [donorRes, commRes] = await Promise.all([
-      apiClient.get("/donations"),
+      apiClient.get("/admin/donations"),
       apiClient.get("/community"),
     ]);
     donations.value = donorRes.data.data;
@@ -89,7 +89,7 @@ const openDonorModal = () => {
 const handleAddDonor = async () => {
   submitting.value = true;
   try {
-    const res = await apiClient.post("/donations", donorForm);
+    const res = await apiClient.post("/admin/donations", donorForm);
     toast.success(res.data.message);
     isDonorModalOpen.value = false;
     await fetchAll();
@@ -103,7 +103,7 @@ const handleAddDonor = async () => {
 // পেন্ডিং অনুদান অনুমোদন (POST /donations/{id}/approve)
 const handleApproveDonor = async (id) => {
   try {
-    const res = await apiClient.post(`/donations/${id}/approve`);
+    const res = await apiClient.post(`/admin/donations/${id}/approve`);
     toast.success(res.data.message);
     await fetchAll();
   } catch (err) {
@@ -115,7 +115,7 @@ const handleApproveDonor = async (id) => {
 const handleDeleteDonor = async (id) => {
   if (!confirm("আপনি কি নিশ্চিত এই রেকর্ডটি মুছে ফেলতে চান?")) return;
   try {
-    const res = await apiClient.delete(`/donations/${id}`);
+    const res = await apiClient.delete(`/admin/donations/${id}`);
     toast.success(res.data.message);
     await fetchAll();
   } catch (err) {
@@ -148,7 +148,7 @@ const handleAddCommittee = async () => {
       formData.append("photo", photoFile.value);
     }
 
-    const res = await apiClient.post("/committee", formData, {
+    const res = await apiClient.post("/admin/committee", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
     toast.success(res.data.message);
@@ -165,7 +165,7 @@ const handleAddCommittee = async () => {
 const handleDeleteCommittee = async (id) => {
   if (!confirm("এই সদস্যকে পরিচালনা পর্ষদ থেকে মুছে ফেলতে চান?")) return;
   try {
-    const res = await apiClient.delete(`/committee/${id}`);
+    const res = await apiClient.delete(`/admin/committee/${id}`);
     toast.success(res.data.message);
     await fetchAll();
   } catch (err) {
@@ -206,7 +206,7 @@ const handleUpdateCommittee = async () => {
     }
 
     const res = await apiClient.post(
-      `/committee/${editingCommitteeId.value}`,
+      `/admin/committee/${editingCommitteeId.value}`,
       formData,
       {
         headers: {
