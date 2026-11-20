@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import apiClient from "../api/axios";
 import { useToastStore } from "../stores/toast";
 
@@ -13,9 +13,40 @@ const committee = ref([]);
 const loading = ref(false);
 const submitting = ref(false);
 
+// কুইক সামারি স্ট্যাটস
+const donationStats = computed(() => ({
+  total: donations.value.length,
+
+  approved: donations.value.filter((d) => d.status === "approved").length,
+
+  pending: donations.value.filter((d) => d.status === "pending").length,
+
+  books: donations.value.filter(
+    (d) => d.donation_type === "book" && d.status === "approved",
+  ).length,
+
+  money: donations.value.filter(
+    (d) => d.donation_type === "money" && d.status === "approved",
+  ).length,
+}));
+
 // মডাল স্টেট
 const isDonorModalOpen = ref(false);
 const isCommitteeModalOpen = ref(false);
+
+// Edit Donor Modal State
+const isEditDonorModalOpen = ref(false);
+const editingDonorId = ref(null);
+
+const editDonorForm = reactive({
+  donor_name: "",
+  phone: "",
+  address: "",
+  donation_type: "book",
+  amount_or_details: "",
+  message: "",
+  status: "approved",
+});
 
 // Edit Committee Modal State
 const isEditCommitteeModalOpen = ref(false);
@@ -120,6 +151,60 @@ const handleDeleteDonor = async (id) => {
     await fetchAll();
   } catch (err) {
     toast.error("মোছা যায়নি!");
+  }
+};
+
+// দাতার তথ্য এডিট করার Modal ওপেন
+const openEditDonorModal = (item) => {
+  editingDonorId.value = item.id;
+
+  Object.assign(editDonorForm, {
+    donor_name: item.donor_name,
+    phone: item.phone || "",
+    address: item.address || "",
+    donation_type: item.donation_type,
+    amount_or_details: item.amount_or_details,
+    message: item.message || "",
+    status: item.status,
+  });
+
+  isEditDonorModalOpen.value = true;
+};
+
+// দাতার তথ্য আপডেট
+const handleUpdateDonor = async () => {
+  submitting.value = true;
+
+  try {
+    const res = await apiClient.put(
+      `/admin/donations/${editingDonorId.value}`,
+      editDonorForm,
+    );
+
+    toast.success(res.data.message);
+
+    isEditDonorModalOpen.value = false;
+
+    await fetchAll();
+  } catch (err) {
+    toast.error(err.response?.data?.message || "আপডেট ব্যর্থ হয়েছে!");
+  } finally {
+    submitting.value = false;
+  }
+};
+
+// পেন্ডিং অনুদান বাতিল
+const handleRejectDonor = async (id) => {
+  if (!confirm("আপনি কি এই আবেদনটি বাতিল (Reject) করতে চান?")) return;
+
+  try {
+    const res = await apiClient.post(`/admin/donations/${id}/reject`);
+
+    toast.success(res.data.message);
+
+    await fetchAll();
+  } catch (err) {
+    toast.error("বাতিল করা যায়নি!");
   }
 };
 
@@ -275,24 +360,60 @@ const handleUpdateCommittee = async () => {
       v-if="activeTab === 'donors'"
       class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-6"
     >
-      <div
-        class="flex flex-col sm:flex-row justify-between sm:items-center gap-4"
-      >
-        <div>
-          <h2 class="text-lg font-bold text-slate-800">
-            সকল অনুদান ও দাতা তালিকা
-          </h2>
-          <p class="text-xs text-slate-500">
-            অনুমোদিত অনুদানগুলো স্বয়ংক্রিয়ভাবে হোমপেজের Donors Wall-এ প্রদর্শিত
-            হয়
-          </p>
+      <div class="space-y-5">
+        <!-- Donation Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div class="text-xs text-slate-500">অনুমোদিত দাতা</div>
+            <div class="text-xl font-bold text-slate-800 mt-1">
+              {{ donationStats.approved }} জন
+            </div>
+          </div>
+
+          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200">
+            <div class="text-xs text-amber-700">অপেক্ষমান আবেদন</div>
+            <div class="text-xl font-bold text-amber-800 mt-1">
+              {{ donationStats.pending }} টি
+            </div>
+          </div>
+
+          <div class="bg-blue-50 p-4 rounded-xl border border-blue-200">
+            <div class="text-xs text-blue-700">বই অনুদানকারী</div>
+            <div class="text-xl font-bold text-blue-800 mt-1">
+              {{ donationStats.books }} জন
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200">
+            <div class="text-xs text-emerald-700">আর্থিক অনুদানকারী</div>
+            <div class="text-xl font-bold text-emerald-800 mt-1">
+              {{ donationStats.money }} জন
+            </div>
+          </div>
         </div>
-        <button
-          @click="openDonorModal"
-          class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition shadow-xs shrink-0"
+
+        <!-- Section Header & Add Donor Button -->
+        <div
+          class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 pb-4"
         >
-          + নতুন দাতা যুক্ত করুন
-        </button>
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">
+              সকল অনুদান ও দাতা তালিকা
+            </h2>
+
+            <p class="text-xs text-slate-500 mt-1">
+              অনুমোদিত অনুদানগুলো স্বয়ংক্রিয়ভাবে হোমপেজের Donors Wall-এ
+              প্রদর্শিত হয়
+            </p>
+          </div>
+
+          <button
+            @click="openDonorModal"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-lg text-sm transition shadow-sm shrink-0"
+          >
+            + নতুন দাতা যুক্ত করুন
+          </button>
+        </div>
       </div>
 
       <div class="overflow-x-auto border border-slate-100 rounded-lg">
@@ -368,13 +489,26 @@ const handleUpdateCommittee = async () => {
                   {{ item.status === "approved" ? "প্রকাশিত" : "অপেক্ষমান" }}
                 </span>
               </td>
-              <td class="py-3 px-4 text-right space-x-3">
+              <td class="py-3 px-4 text-right space-x-2">
                 <button
                   v-if="item.status === 'pending'"
                   @click="handleApproveDonor(item.id)"
-                  class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-emerald-700 transition"
+                  class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-emerald-700"
                 >
-                  অনুমোদন দিন
+                  অনুমোদন
+                </button>
+                <button
+                  v-if="item.status === 'pending'"
+                  @click="handleRejectDonor(item.id)"
+                  class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-amber-200"
+                >
+                  বাতিল
+                </button>
+                <button
+                  @click="openEditDonorModal(item)"
+                  class="text-blue-600 hover:text-blue-800 text-xs font-semibold"
+                >
+                  এডিট
                 </button>
                 <button
                   @click="handleDeleteDonor(item.id)"
@@ -863,6 +997,155 @@ const handleUpdateCommittee = async () => {
               type="submit"
               :disabled="submitting"
               class="px-5 py-2 text-sm text-white bg-emerald-600 rounded-lg font-semibold hover:bg-emerald-700"
+            >
+              {{ submitting ? "আপডেট হচ্ছে..." : "পরিবর্তন সেভ করুন" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <!-- ==================== ৬. Edit Donor Modal ==================== -->
+
+    <div
+      v-if="isEditDonorModalOpen"
+      class="fixed inset-0 bg-slate-900/60 z-[60] flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+      >
+        <!-- Modal Header -->
+        <div
+          class="flex justify-between items-center border-b border-slate-100 pb-3"
+        >
+          <h3 class="text-lg font-bold text-slate-800">
+            দাতার তথ্য আপডেট করুন
+          </h3>
+
+          <button
+            type="button"
+            @click="isEditDonorModalOpen = false"
+            class="text-slate-400 hover:text-slate-600 text-2xl"
+          >
+            &times;
+          </button>
+        </div>
+
+        <!-- Edit Form -->
+        <form @submit.prevent="handleUpdateDonor" class="space-y-4">
+          <!-- Donor Name -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700">
+              দাতার নাম *
+            </label>
+
+            <input
+              v-model="editDonorForm.donor_name"
+              type="text"
+              required
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+            />
+          </div>
+
+          <!-- Donation Type & Phone -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700">
+                অনুদানের ধরন *
+              </label>
+
+              <select
+                v-model="editDonorForm.donation_type"
+                class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+              >
+                <option value="book">বই অনুদান</option>
+                <option value="money">আর্থিক অনুদান</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-slate-700">
+                মোবাইল নম্বর
+              </label>
+
+              <input
+                v-model="editDonorForm.phone"
+                type="text"
+                class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <!-- Amount -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700">
+              পরিমাণ বা বইয়ের বিবরণ *
+            </label>
+
+            <input
+              v-model="editDonorForm.amount_or_details"
+              type="text"
+              required
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+            />
+          </div>
+
+          <!-- Address -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700">
+              ঠিকানা / পরিচয়
+            </label>
+
+            <input
+              v-model="editDonorForm.address"
+              type="text"
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+            />
+          </div>
+
+          <!-- Message -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700">
+              শুভেচ্ছা বার্তা / নোট
+            </label>
+
+            <textarea
+              v-model="editDonorForm.message"
+              rows="2"
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+            ></textarea>
+          </div>
+
+          <!-- Status -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700">
+              অনুদানের স্ট্যাটাস
+            </label>
+
+            <select
+              v-model="editDonorForm.status"
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-sm"
+            >
+              <option value="pending">অপেক্ষমান</option>
+              <option value="approved">প্রকাশিত</option>
+            </select>
+          </div>
+
+          <!-- Footer -->
+          <div
+            class="flex justify-end space-x-2 pt-3 border-t border-slate-100"
+          >
+            <button
+              type="button"
+              @click="isEditDonorModalOpen = false"
+              class="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-lg"
+            >
+              বাতিল
+            </button>
+
+            <button
+              type="submit"
+              :disabled="submitting"
+              class="px-5 py-2 text-sm text-white bg-emerald-600 rounded-lg font-semibold hover:bg-emerald-700 disabled:opacity-50"
             >
               {{ submitting ? "আপডেট হচ্ছে..." : "পরিবর্তন সেভ করুন" }}
             </button>
