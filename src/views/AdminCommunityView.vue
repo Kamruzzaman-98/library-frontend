@@ -486,7 +486,13 @@ const handleUpdateCommittee = async () => {
                   "
                   class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
                 >
-                  {{ item.status === "approved" ? "প্রকাশিত" : "অপেক্ষমান" }}
+                  {{
+                    item.status === "approved"
+                      ? "প্রকাশিত"
+                      : item.status === "rejected"
+                        ? "বাতিল"
+                        : "অপেক্ষমান"
+                  }}
                 </span>
               </td>
               <td class="py-3 px-4 text-right space-x-2">
