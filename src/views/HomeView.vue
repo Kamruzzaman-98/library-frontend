@@ -195,6 +195,12 @@ onMounted(() => {
             <p class="text-[11px] text-slate-400 mt-1">
               মেয়াদ: {{ member.session_year || "বর্তমান" }}
             </p>
+            <p
+              v-if="member.phone"
+              class="text-xs font-mono text-slate-500 mt-1"
+            >
+              {{ member.phone }}
+            </p>
           </div>
         </div>
       </section>
