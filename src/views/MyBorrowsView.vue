@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, reactive } from "vue";
 import QrcodeVue from "qrcode.vue";
 import apiClient from "../api/axios";
 import { useAuthStore } from "../stores/auth";
@@ -13,6 +13,40 @@ const toast = useToastStore();
 const records = ref([]);
 const reservations = ref([]);
 const loading = ref(false);
+
+// ================= REVIEW FUNCTIONALITY START =================
+
+const isReviewModalOpen = ref(false);
+const submittingReview = ref(false);
+const selectedBookForReview = ref(null);
+
+const reviewForm = reactive({
+  book_id: null,
+  rating: 5,
+  comment: "",
+});
+
+const openReviewModal = (book) => {
+  selectedBookForReview.value = book;
+  reviewForm.book_id = book.id;
+  reviewForm.rating = 5;
+  reviewForm.comment = "";
+  isReviewModalOpen.value = true;
+};
+
+const handleSubmitReview = async () => {
+  submittingReview.value = true;
+
+  try {
+    const res = await apiClient.post("/reviews", reviewForm);
+    toast.success(res.data.message);
+    isReviewModalOpen.value = false;
+  } catch (err) {
+    toast.error(err.response?.data?.message || "রিভিউ জমা দেওয়া যায়নি!");
+  } finally {
+    submittingReview.value = false;
+  }
+};
 
 const memberCode = computed(() => {
   if (authStore.user?.member_code) return authStore.user.member_code;
@@ -285,11 +319,21 @@ onMounted(() => {
                   class="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-800 font-medium"
                   >পড়ছেন (হাতে আছে)</span
                 >
-                <span
+                <div
                   v-else-if="item.status === 'returned'"
-                  class="px-2 py-0.5 rounded text-xs bg-emerald-100 text-emerald-800 font-medium"
-                  >ফেরত দেওয়া হয়েছে</span
+                  class="flex items-center space-x-2"
                 >
+                  <span
+                    class="px-2 py-0.5 rounded text-xs bg-emerald-100 text-emerald-800 font-medium"
+                    >ফেরত দেওয়া হয়েছে</span
+                  >
+                  <button
+                    @click="openReviewModal(item.book)"
+                    class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded font-semibold transition"
+                  >
+                    ★ রিভিউ দিন
+                  </button>
+                </div>
                 <span
                   v-else
                   class="px-2 py-0.5 rounded text-xs bg-red-100 text-red-800 font-medium"
