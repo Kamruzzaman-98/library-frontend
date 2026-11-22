@@ -345,5 +345,93 @@ onMounted(() => {
         </table>
       </div>
     </div>
+    <!-- Book Rating & Review Modal -->
+    <div
+      v-if="isReviewModalOpen"
+      style="
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.65);
+        z-index: 60;
+      "
+      class="flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+      >
+        <div class="flex justify-between items-center border-b pb-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-800">
+              বইটি সম্পর্কে আপনার মতামত
+            </h3>
+            <p class="text-xs text-emerald-700 font-semibold">
+              {{ selectedBookForReview?.title }}
+            </p>
+          </div>
+          <button
+            @click="isReviewModalOpen = false"
+            class="text-slate-400 hover:text-slate-600 text-2xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <form @submit.prevent="handleSubmitReview" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-2"
+              >রেটিং নির্বাচন করুন *</label
+            >
+            <div class="flex items-center space-x-2">
+              <button
+                v-for="star in 5"
+                :key="star"
+                type="button"
+                @click="reviewForm.rating = star"
+                class="text-3xl transition transform hover:scale-110 focus:outline-none"
+                :class="
+                  star <= reviewForm.rating
+                    ? 'text-amber-400'
+                    : 'text-slate-300'
+                "
+              >
+                ★
+              </button>
+              <span class="text-xs font-semibold text-slate-500 ml-2"
+                >({{ reviewForm.rating }} / ৫ স্টার)</span
+              >
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >সংক্ষিপ্ত রিভিউ (ঐচ্ছিক)</label
+            >
+            <textarea
+              v-model="reviewForm.comment"
+              rows="3"
+              placeholder="বইটি পড়ে কেমন লাগল? অন্য পাঠকদের জন্য লিখুন..."
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            ></textarea>
+          </div>
+
+          <div class="flex justify-end space-x-2 pt-3 border-t">
+            <button
+              type="button"
+              @click="isReviewModalOpen = false"
+              class="px-4 py-2 text-sm bg-slate-100 rounded-lg"
+            >
+              বাতিল
+            </button>
+            <button
+              type="submit"
+              :disabled="submittingReview"
+              class="px-5 py-2 text-sm bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700"
+            >
+              {{ submittingReview ? "সেভ হচ্ছে..." : "রিভিউ জমা দিন" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
