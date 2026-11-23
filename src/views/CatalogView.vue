@@ -189,6 +189,23 @@ onMounted(() => {
             {{ book.title }}
           </h3>
           <p class="text-sm text-slate-600">লেখক: {{ book.author }}</p>
+          <button
+            @click="openBookReviews(book)"
+            class="mt-2 inline-flex items-center space-x-1 text-xs font-semibold text-amber-600 hover:text-amber-700 bg-amber-50 px-2 py-0.5 rounded w-fit"
+            title="পাঠকদের রিভিউ পড়ুন"
+          >
+            <span
+              >★
+              {{
+                book.reviews_avg_rating
+                  ? Number(book.reviews_avg_rating).toFixed(1)
+                  : "নতুন"
+              }}</span
+            >
+            <span class="text-slate-400 font-normal"
+              >({{ book.reviews_count || 0 }} রিভিউ)</span
+            >
+          </button>
           <p v-if="book.shelf_no" class="text-xs text-slate-500 mt-1">
             শেলফ নং: {{ book.shelf_no }}
           </p>
