@@ -82,6 +82,27 @@ const handleReserveBook = async (bookId) => {
   }
 };
 
+const isReviewsListOpen = ref(false);
+const activeBookReviews = ref([]);
+const activeBookTitle = ref("");
+const loadingReviews = ref(false);
+
+const openBookReviews = async (book) => {
+  activeBookTitle.value = book.title;
+  activeBookReviews.value = [];
+  isReviewsListOpen.value = true;
+  loadingReviews.value = true;
+
+  try {
+    const res = await apiClient.get(`/books/${book.id}/reviews`);
+    activeBookReviews.value = res.data.data.reviews;
+  } catch (err) {
+    console.error("রিভিউ লোড এরর:", err);
+  } finally {
+    loadingReviews.value = false;
+  }
+};
+
 // সার্চ বা ক্যাটাগরি বদলালে অটো ফেচ হবে
 watch([search, selectedCategory], () => {
   fetchBooks();
