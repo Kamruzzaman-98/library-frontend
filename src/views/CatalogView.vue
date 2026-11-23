@@ -260,4 +260,75 @@ onMounted(() => {
       </div>
     </div>
   </div>
+  <!-- Book Reviews Reader Modal -->
+  <div
+    v-if="isReviewsListOpen"
+    style="
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 60;
+    "
+    class="flex items-center justify-center p-4"
+  >
+    <div
+      class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto"
+    >
+      <div class="flex justify-between items-center border-b pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-800">
+            পাঠকদের মতামত ও রিভিউ
+          </h3>
+          <p class="text-xs text-emerald-700 font-semibold">
+            {{ activeBookTitle }}
+          </p>
+        </div>
+        <button
+          @click="isReviewsListOpen = false"
+          class="text-slate-400 hover:text-slate-600 text-2xl leading-none"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div
+        v-if="loadingReviews"
+        class="text-center py-6 text-slate-400 text-sm"
+      >
+        রিভিউ লোড হচ্ছে...
+      </div>
+      <div
+        v-else-if="activeBookReviews.length === 0"
+        class="text-center py-8 text-slate-400 text-sm"
+      >
+        এই বইটিতে এখনো কোনো রিভিউ দেওয়া হয়নি।
+      </div>
+      <div v-else class="space-y-3">
+        <div
+          v-for="rev in activeBookReviews"
+          :key="rev.id"
+          class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80"
+        >
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-xs text-slate-800">{{
+              rev.user?.name
+            }}</span>
+            <span class="text-amber-500 text-xs font-bold"
+              >{{ "★".repeat(rev.rating)
+              }}{{ "☆".repeat(5 - rev.rating) }}</span
+            >
+          </div>
+          <p
+            v-if="rev.comment"
+            class="text-xs text-slate-600 mt-1.5 leading-relaxed"
+          >
+            {{ rev.comment }}
+          </p>
+          <p v-else class="text-[11px] text-slate-400 italic mt-1">
+            শুধুমাত্র স্টার রেটিং দিয়েছেন
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
