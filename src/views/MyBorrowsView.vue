@@ -14,6 +14,8 @@ const records = ref([]);
 const reservations = ref([]);
 const loading = ref(false);
 
+const wishlists = ref([]);
+
 // ================= REVIEW FUNCTIONALITY START =================
 
 const isReviewModalOpen = ref(false);
@@ -48,6 +50,33 @@ const handleSubmitReview = async () => {
   }
 };
 
+const completedBooksCount = computed(() => {
+  return records.value.filter((r) => r.status === "returned").length;
+});
+
+const readerRank = computed(() => {
+  const count = completedBooksCount.value;
+
+  if (count >= 10) {
+    return {
+      title: "গ্রন্থপ্রেমী (Master Reader)",
+      badgeClass: "bg-amber-400 text-slate-950",
+    };
+  }
+
+  if (count >= 3) {
+    return {
+      title: "নিয়মিত পাঠক (Regular)",
+      badgeClass: "bg-emerald-300 text-emerald-950",
+    };
+  }
+
+  return {
+    title: "নবীন পাঠক (Beginner)",
+    badgeClass: "bg-white/20 text-white",
+  };
+});
+
 const memberCode = computed(() => {
   if (authStore.user?.member_code) return authStore.user.member_code;
   const id = String(authStore.user?.id || 1).padStart(4, "0");
@@ -66,16 +95,28 @@ const qrPayload = computed(() => {
 const fetchData = async () => {
   loading.value = true;
   try {
-    const [borrowRes, reserveRes] = await Promise.all([
+    const [borrowRes, reserveRes, wishRes] = await Promise.all([
       apiClient.get("/my-borrows"),
       apiClient.get("/my-reservations"),
+      apiClient.get("/my-wishlist"),
     ]);
     records.value = borrowRes.data.data;
     reservations.value = reserveRes.data.data;
+    wishlists.value = wishRes.data.data;
   } catch (err) {
     console.error("তথ্য লোড এরর:", err);
   } finally {
     loading.value = false;
+  }
+};
+
+const handleRemoveWishlist = async (bookId) => {
+  try {
+    const res = await apiClient.post("/wishlist/toggle", { book_id: bookId });
+    toast.success(res.data.message);
+    await fetchData();
+  } catch (err) {
+    toast.error("সরানো যায়নি!");
   }
 };
 
@@ -165,6 +206,20 @@ onMounted(() => {
             <QrcodeVue :value="qrPayload" :size="82" level="M" />
           </div>
         </div>
+        <div
+          class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs"
+        >
+          <span
+            :class="readerRank.badgeClass"
+            class="px-2.5 py-0.5 rounded-full font-bold text-[11px]"
+          >
+            ★ {{ readerRank.title }}
+          </span>
+          <span class="text-emerald-200 font-medium">
+            পঠিত বই:
+            <strong class="text-white">{{ completedBooksCount }} টি</strong>
+          </span>
+        </div>
       </div>
 
       <!-- কার্ড নির্দেশনা ও প্রিন্ট বাটন -->
@@ -250,6 +305,68 @@ onMounted(() => {
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- আমার পছন্দের তালিকা (Reading Wishlist) -->
+    <div
+      v-if="wishlists.length > 0"
+      class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden"
+    >
+      <div
+        class="px-6 py-4 border-b border-slate-100 bg-rose-50/40 flex justify-between items-center"
+      >
+        <h2 class="text-base font-bold text-slate-800">
+          আমার পছন্দের তালিকা (Wishlist — {{ wishlists.length }} টি)
+        </h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
+            <tr>
+              <th class="py-3 px-4">বইয়ের নাম</th>
+              <th class="py-3 px-4">লেখক ও ক্যাটাগরি</th>
+              <th class="py-3 px-4">অবস্থা</th>
+              <th class="py-3 px-4 text-right">অ্যাকশন</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-for="wish in wishlists" :key="wish.id">
+              <td class="py-3 px-4 font-semibold text-slate-800">
+                {{ wish.book?.title }}
+              </td>
+              <td class="py-3 px-4 text-xs">
+                {{ wish.book?.author }} &bull; {{ wish.book?.category?.name }}
+              </td>
+              <td class="py-3 px-4">
+                <span
+                  v-if="wish.book?.available_copies > 0"
+                  class="text-xs text-emerald-600 font-bold"
+                >
+                  মজুদ আছে ({{ wish.book?.available_copies }} কপি)
+                </span>
+                <span v-else class="text-xs text-red-500 font-semibold"
+                  >স্টক শেষ</span
+                >
+              </td>
+              <td class="py-3 px-4 text-right space-x-3">
+                <button
+                  v-if="wish.book?.available_copies > 0"
+                  @click="handleClaimReservedBook(wish.book_id)"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-semibold"
+                >
+                  পড়ার আবেদন করুন
+                </button>
+                <button
+                  @click="handleRemoveWishlist(wish.book_id)"
+                  class="text-xs text-red-500 hover:underline font-semibold"
+                >
+                  সরিয়ে ফেলুন
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- ৩. আমার বই সংগ্রহের হিস্ট্রি -->
