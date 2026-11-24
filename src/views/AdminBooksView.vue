@@ -2,12 +2,13 @@
 import { ref, reactive, onMounted, watch } from "vue";
 import apiClient from "../api/axios";
 import { useToastStore } from "../stores/toast";
+import { downloadCsvReport } from "../utils/downloadReport";
 
 const toast = useToastStore();
 const storageUrl =
   import.meta.env.VITE_STORAGE_BASE_URL || "http://127.0.0.1:8000";
 
-const activeTab = ref("books"); // 'books' অথবা 'categories'
+const activeTab = ref("books");
 const categories = ref([]);
 const books = ref([]);
 const loading = ref(false);
@@ -22,6 +23,22 @@ const pagination = reactive({
   last_page: 1,
   total: 0,
 });
+
+const exporting = ref(false);
+const handleExportBooks = async () => {
+  exporting.value = true;
+  try {
+    await downloadCsvReport(
+      "/admin/reports/books",
+      `books_stock_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    toast.success("বইয়ের স্টক রিপোর্ট ডাউনলোড হয়েছে!");
+  } catch (err) {
+    toast.error("রিপোর্ট ডাউনলোড ব্যর্থ হয়েছে!");
+  } finally {
+    exporting.value = false;
+  }
+};
 
 // মডাল স্টেট
 const isAddModalOpen = ref(false);
@@ -407,13 +424,22 @@ const handleDeleteCategory = async (id) => {
           </button>
         </div>
 
-        <!-- Add Book Button -->
-        <button
-          @click="openAddModal"
-          class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition shadow-xs shrink-0"
-        >
-          + নতুন বই যোগ করুন
-        </button>
+        <div class="flex items-center space-x-2 shrink-0">
+          <button
+            @click="handleExportBooks"
+            :disabled="exporting"
+            class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2 rounded-lg text-sm transition shadow-xs"
+          >
+            {{ exporting ? "ডাউনলোড হচ্ছে..." : "Excel/CSV রিপোর্ট" }}
+          </button>
+
+          <button
+            @click="openAddModal"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition shadow-xs"
+          >
+            + নতুন বই যোগ করুন
+          </button>
+        </div>
       </div>
 
       <!-- Books Table -->
