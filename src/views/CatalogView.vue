@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, watch } from "vue";
+import { Heart } from "lucide-vue-next";
 import apiClient from "../api/axios";
 import { useAuthStore } from "../stores/auth";
 
@@ -20,6 +21,48 @@ const requestingBookId = ref(null);
 
 const toast = useToastStore();
 const reservingBookId = ref(null);
+
+const wishlistedBookIds = ref([]);
+
+const fetchMyWishlistIds = async () => {
+  if (!authStore.isAuthenticated) {
+    wishlistedBookIds.value = [];
+    return;
+  }
+
+  try {
+    const res = await apiClient.get("/my-wishlist");
+
+    wishlistedBookIds.value = res.data.data.map((item) => item.book_id);
+  } catch (err) {
+    console.error(err);
+  }
+};
+
+const handleToggleWishlist = async (bookId) => {
+  if (!authStore.isAuthenticated) {
+    toast.error("পছন্দের তালিকায় বই রাখতে প্রথমে লগইন করুন।");
+    return;
+  }
+
+  try {
+    const res = await apiClient.post("/wishlist/toggle", {
+      book_id: bookId,
+    });
+
+    if (res.data.added) {
+      wishlistedBookIds.value.push(bookId);
+    } else {
+      wishlistedBookIds.value = wishlistedBookIds.value.filter(
+        (id) => id !== bookId,
+      );
+    }
+
+    toast.success(res.data.message);
+  } catch (err) {
+    toast.error("উইশলিস্ট আপডেট করা যায়নি!");
+  }
+};
 
 const fetchCategories = async () => {
   try {
@@ -111,6 +154,7 @@ watch([search, selectedCategory], () => {
 onMounted(() => {
   fetchCategories();
   fetchBooks();
+  fetchMyWishlistIds();
 });
 </script>
 
@@ -185,9 +229,33 @@ onMounted(() => {
           >
             {{ book.category?.name }}
           </span>
-          <h3 class="text-lg font-bold text-slate-800 mt-2 line-clamp-1">
-            {{ book.title }}
-          </h3>
+
+          <div class="flex items-center justify-between gap-2 mt-2">
+            <!-- Book Title -->
+            <h3 class="text-lg font-bold text-slate-800 line-clamp-1 flex-1">
+              {{ book.title }}
+            </h3>
+
+            <button
+              @click.stop="handleToggleWishlist(book.id)"
+              :disabled="wishlistLoadingId === book.id"
+              class="shrink-0 p-1.5 rounded-full hover:bg-red-50 transition"
+              :title="
+                wishlistedBookIds.includes(Number(book.id))
+                  ? 'পছন্দের তালিকা থেকে সরান'
+                  : 'পছন্দের তালিকায় রাখুন'
+              "
+            >
+              <Heart
+                class="w-5 h-5 transition"
+                :class="
+                  wishlistedBookIds.includes(Number(book.id))
+                    ? 'fill-red-500 text-red-500'
+                    : 'text-slate-400'
+                "
+              />
+            </button>
+          </div>
           <p class="text-sm text-slate-600">লেখক: {{ book.author }}</p>
           <button
             @click="openBookReviews(book)"
