@@ -16,6 +16,26 @@ const loading = ref(false);
 
 const wishlists = ref([]);
 
+// ================= PROFILE & PASSWORD SETTINGS START =================
+
+const isProfileModalOpen = ref(false);
+const profileTab = ref("info");
+const updatingProfile = ref(false);
+
+const profileForm = reactive({
+  name: "",
+  phone: "",
+  address: "",
+});
+
+const passwordForm = reactive({
+  current_password: "",
+  new_password: "",
+  new_password_confirmation: "",
+});
+
+// ================= PROFILE & PASSWORD SETTINGS END =================
+
 // ================= REVIEW FUNCTIONALITY START =================
 
 const isReviewModalOpen = ref(false);
@@ -49,6 +69,64 @@ const handleSubmitReview = async () => {
     submittingReview.value = false;
   }
 };
+
+// ================= PROFILE SETTINGS FUNCTIONS START =================
+
+const openProfileSettings = () => {
+  profileForm.name = authStore.user?.name || "";
+  profileForm.phone = authStore.user?.phone || "";
+  profileForm.address = authStore.user?.address || "";
+
+  passwordForm.current_password = "";
+  passwordForm.new_password = "";
+  passwordForm.new_password_confirmation = "";
+
+  profileTab.value = "info";
+  isProfileModalOpen.value = true;
+};
+
+const handleUpdateProfile = async () => {
+  updatingProfile.value = true;
+
+  try {
+    const res = await apiClient.put("/profile", profileForm);
+
+    if (authStore.setUser) {
+      authStore.setUser(res.data.user);
+    } else {
+      authStore.user = res.data.user;
+    }
+
+    toast.success(res.data.message);
+    isProfileModalOpen.value = false;
+  } catch (err) {
+    toast.error(err.response?.data?.message || "প্রোফাইল আপডেট ব্যর্থ হয়েছে!");
+  } finally {
+    updatingProfile.value = false;
+  }
+};
+
+const handleChangePassword = async () => {
+  if (passwordForm.new_password !== passwordForm.new_password_confirmation) {
+    toast.error("নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মিলছে না!");
+    return;
+  }
+
+  updatingProfile.value = true;
+
+  try {
+    const res = await apiClient.put("/change-password", passwordForm);
+
+    toast.success(res.data.message);
+    isProfileModalOpen.value = false;
+  } catch (err) {
+    toast.error(err.response?.data?.message || "পাসওয়ার্ড পরিবর্তন করা যায়নি!");
+  } finally {
+    updatingProfile.value = false;
+  }
+};
+
+// ================= PROFILE SETTINGS FUNCTIONS END =================
 
 const completedBooksCount = computed(() => {
   return records.value.filter((r) => r.status === "returned").length;
@@ -232,12 +310,23 @@ onMounted(() => {
           কার্ডের QR কোড অথবা মেম্বার আইডি (<strong>{{ memberCode }}</strong
           >) প্রদর্শন করুন।
         </p>
-        <button
-          @click="printIdCard"
-          class="inline-flex items-center space-x-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition"
+        <div
+          class="flex flex-wrap justify-center md:justify-start gap-2.5 pt-1"
         >
-          <span>আইডি কার্ড প্রিন্ট / PDF সেভ করুন</span>
-        </button>
+          <button
+            @click="printIdCard"
+            class="inline-flex items-center space-x-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition"
+          >
+            <span>আইডি কার্ড প্রিন্ট / PDF সেভ</span>
+          </button>
+
+          <button
+            @click="openProfileSettings"
+            class="inline-flex items-center space-x-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold px-4 py-2.5 rounded-lg transition"
+          >
+            <span>প্রোফাইল ও পাসওয়ার্ড সেটিংস</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -545,6 +634,188 @@ onMounted(() => {
               class="px-5 py-2 text-sm bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700"
             >
               {{ submittingReview ? "সেভ হচ্ছে..." : "রিভিউ জমা দিন" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <!-- Profile & Password Settings Modal -->
+    <div
+      v-if="isProfileModalOpen"
+      style="
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.65);
+        z-index: 60;
+      "
+      class="flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5"
+      >
+        <div
+          class="flex justify-between items-center border-b border-slate-100 pb-3"
+        >
+          <div>
+            <h3 class="text-lg font-bold text-slate-800">
+              অ্যাকাউন্ট ও প্রোফাইল সেটিংস
+            </h3>
+            <p class="text-xs text-slate-500 font-mono">{{ memberCode }}</p>
+          </div>
+          <button
+            @click="isProfileModalOpen = false"
+            class="text-slate-400 hover:text-slate-600 text-2xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <!-- Tab Switcher -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+          <button
+            type="button"
+            @click="profileTab = 'info'"
+            :class="
+              profileTab === 'info'
+                ? 'bg-white text-slate-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-800'
+            "
+            class="py-2 rounded-lg text-xs font-bold transition"
+          >
+            ব্যক্তিগত তথ্য
+          </button>
+          <button
+            type="button"
+            @click="profileTab = 'password'"
+            :class="
+              profileTab === 'password'
+                ? 'bg-white text-slate-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-800'
+            "
+            class="py-2 rounded-lg text-xs font-bold transition"
+          >
+            পাসওয়ার্ড পরিবর্তন
+          </button>
+        </div>
+
+        <!-- ট্যাব ১: নাম, ফোন ও ঠিকানা আপডেট -->
+        <form
+          v-if="profileTab === 'info'"
+          @submit.prevent="handleUpdateProfile"
+          class="space-y-3.5"
+        >
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >পূর্ণ নাম *</label
+            >
+            <input
+              v-model="profileForm.name"
+              type="text"
+              required
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >মোবাইল নম্বর *</label
+            >
+            <input
+              v-model="profileForm.phone"
+              type="text"
+              required
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >বর্তমান ঠিকানা</label
+            >
+            <input
+              v-model="profileForm.address"
+              type="text"
+              placeholder="যেমন: গ্রাম/মহল্লা, থানা"
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div
+            class="flex justify-end space-x-2 pt-3 border-t border-slate-100"
+          >
+            <button
+              type="button"
+              @click="isProfileModalOpen = false"
+              class="px-4 py-2 text-sm bg-slate-100 text-slate-600 rounded-lg font-medium"
+            >
+              বাতিল
+            </button>
+            <button
+              type="submit"
+              :disabled="updatingProfile"
+              class="px-5 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition"
+            >
+              {{ updatingProfile ? "সেভ হচ্ছে..." : "তথ্য আপডেট করুন" }}
+            </button>
+          </div>
+        </form>
+
+        <!-- ট্যাব ২: পাসওয়ার্ড পরিবর্তন -->
+        <form v-else @submit.prevent="handleChangePassword" class="space-y-3.5">
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >বর্তমান পাসওয়ার্ড *</label
+            >
+            <input
+              v-model="passwordForm.current_password"
+              type="password"
+              required
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *</label
+            >
+            <input
+              v-model="passwordForm.new_password"
+              type="password"
+              required
+              minlength="6"
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700"
+              >নতুন পাসওয়ার্ড পুনরায় লিখুন *</label
+            >
+            <input
+              v-model="passwordForm.new_password_confirmation"
+              type="password"
+              required
+              minlength="6"
+              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div
+            class="flex justify-end space-x-2 pt-3 border-t border-slate-100"
+          >
+            <button
+              type="button"
+              @click="isProfileModalOpen = false"
+              class="px-4 py-2 text-sm bg-slate-100 text-slate-600 rounded-lg font-medium"
+            >
+              বাতিল
+            </button>
+            <button
+              type="submit"
+              :disabled="updatingProfile"
+              class="px-5 py-2 text-sm bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg transition"
+            >
+              {{ updatingProfile ? "পরিবর্তন হচ্ছে..." : "পাসওয়ার্ড সেভ করুন" }}
             </button>
           </div>
         </form>
