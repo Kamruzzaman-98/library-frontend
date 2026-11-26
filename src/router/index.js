@@ -11,6 +11,7 @@ import CatalogView from "../views/CatalogView.vue";
 import LoginView from "../views/LoginView.vue";
 import RegisterView from "../views/RegisterView.vue";
 import MyBorrowsView from "../views/MyBorrowsView.vue";
+import ProfileView from "../views/ProfileView.vue";
 
 // Admin Views
 import AdminDashboardView from "../views/AdminDashboardView.vue";
@@ -35,6 +36,12 @@ const routes = [
         component: MyBorrowsView,
         meta: { requiresAuth: true },
       },
+      {
+        path: "/profile",
+        name: "user-profile",
+        component: ProfileView,
+        meta: { requiresAuth: true },
+      },
     ],
   },
 
@@ -57,6 +64,11 @@ const routes = [
         path: "community",
         name: "admin-community",
         component: AdminCommunityView,
+      },
+      {
+        path: "profile",
+        name: "admin-profile",
+        component: ProfileView,
       },
     ],
   },
