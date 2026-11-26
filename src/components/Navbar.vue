@@ -194,17 +194,7 @@ const handleLogout = async () => {
                   class="flex items-center space-x-2.5 px-4 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
                 >
                   <CreditCard class="w-4 h-4" />
-                  <span>আমার ডিজিটাল আইডি কার্ড</span>
-                </RouterLink>
-
-                <RouterLink
-                  v-if="!authStore.isAdmin"
-                  to="/my-borrows"
-                  @click="closeAll"
-                  class="flex items-center space-x-2.5 px-4 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
-                >
-                  <BookOpen class="w-4 h-4" />
-                  <span>আমার বই ও উইশলিস্ট</span>
+                  <span>ডিজিটাল আইডি কার্ড</span>
                 </RouterLink>
 
                 <RouterLink
@@ -213,7 +203,7 @@ const handleLogout = async () => {
                   class="flex items-center space-x-2.5 px-4 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
                 >
                   <UserCog class="w-4 h-4" />
-                  <span>প্রোফাইল ও ছবি সেটিংস</span>
+                  <span>প্রোফাইল সেটিংস</span>
                 </RouterLink>
 
                 <RouterLink
@@ -324,7 +314,7 @@ const handleLogout = async () => {
           @click="closeAll"
           class="block text-slate-700 font-medium py-2"
         >
-          প্রোফাইল ও ছবি সেটিংস
+          প্রোফাইল সেটিংস
         </RouterLink>
         <RouterLink
           to="/profile?tab=password"
