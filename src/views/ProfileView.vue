@@ -525,3 +525,48 @@ const printIdCard = () => {
     </div>
   </div>
 </template>
+
+<style>
+@media print {
+  /* Hide everything on the page */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Show only the ID card */
+  #member-id-card,
+  #member-id-card * {
+    visibility: visible !important;
+  }
+
+  /* Position ID card for printing */
+  #member-id-card {
+    position: absolute !important;
+    left: 50% !important;
+    top: 20px !important;
+    transform: translateX(-50%) !important;
+
+    width: 350px !important;
+    max-width: 350px !important;
+
+    margin: 0 !important;
+    box-shadow: none !important;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Remove page margins */
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+}
+</style>
