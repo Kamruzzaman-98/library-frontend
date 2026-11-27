@@ -184,7 +184,13 @@ const printIdCard = () => {
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto px-4 py-8 space-y-6">
+  <div
+    :class="
+      authStore.isAdmin
+        ? 'w-full space-y-6'
+        : 'max-w-5xl mx-auto px-4 py-8 space-y-6'
+    "
+  >
     <!-- প্রোফাইল হেডার কার্ড -->
     <div
       class="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center gap-5"
@@ -377,7 +383,8 @@ const printIdCard = () => {
     <!-- ==================== ট্যাব ২: প্রোফাইল ও ছবি পরিবর্তন ==================== -->
     <div
       v-if="activeTab === 'profile'"
-      class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-2xs max-w-2xl"
+      :class="authStore.isAdmin ? 'w-full' : 'max-w-2xl'"
+      class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-2xs"
     >
       <h2 class="text-lg font-bold text-slate-800 mb-4">
         ব্যক্তিগত তথ্য ও প্রোফাইল ছবি আপডেট
@@ -459,7 +466,8 @@ const printIdCard = () => {
     <!-- ==================== ট্যাব ৩: পাসওয়ার্ড পরিবর্তন ==================== -->
     <div
       v-if="activeTab === 'password'"
-      class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-2xs max-w-xl"
+      :class="authStore.isAdmin ? 'w-full' : 'max-w-xl'"
+      class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-2xs"
     >
       <h2 class="text-lg font-bold text-slate-800 mb-4">
         নিরাপত্তা ও পাসওয়ার্ড পরিবর্তন
