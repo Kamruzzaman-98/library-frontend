@@ -3,8 +3,8 @@ import { ref, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { useSettingStore } from "../stores/setting";
-import { HeartHandshake } from "lucide-vue-next";
 import {
+  HeartHandshake,
   LayoutDashboard,
   BookOpen,
   ArrowLeftRight,
@@ -16,7 +16,12 @@ import {
   ExternalLink,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  CreditCard,
+  UserCog,
+  KeyRound,
 } from "lucide-vue-next";
+import apiClient from "../api/axios";
 
 const router = useRouter();
 const route = useRoute();
@@ -27,6 +32,42 @@ const isSidebarCollapsed = ref(false);
 const isMobileDrawerOpen = ref(false);
 const isDesktop = ref(window.innerWidth >= 1024);
 
+// Admin Profile System
+const storageUrl =
+  import.meta.env.VITE_STORAGE_BASE_URL || "http://127.0.0.1:8000";
+
+const isAdminProfileOpen = ref(false);
+const adminDropdownRef = ref(null);
+
+const syncLatestAdminUser = async () => {
+  try {
+    const res = await apiClient.get("/user");
+
+    const latestUser = res.data.user || res.data;
+
+    if (latestUser && latestUser.id) {
+      if (authStore.setUser) {
+        authStore.setUser(latestUser);
+      } else {
+        authStore.user = latestUser;
+
+        localStorage.setItem("user", JSON.stringify(latestUser));
+      }
+    }
+  } catch (err) {
+    console.error("ইউজার সিঙ্ক এরর:", err);
+  }
+};
+
+const handleClickOutside = (event) => {
+  if (
+    adminDropdownRef.value &&
+    !adminDropdownRef.value.contains(event.target)
+  ) {
+    isAdminProfileOpen.value = false;
+  }
+};
+
 const updateScreenWidth = () => {
   isDesktop.value = window.innerWidth >= 1024;
   if (isDesktop.value) isMobileDrawerOpen.value = false;
@@ -34,10 +75,18 @@ const updateScreenWidth = () => {
 
 onMounted(() => {
   window.addEventListener("resize", updateScreenWidth);
+
+  settingStore.fetchSettings();
+
+  syncLatestAdminUser();
+
+  document.addEventListener("click", handleClickOutside);
 });
 
 onUnmounted(() => {
   window.removeEventListener("resize", updateScreenWidth);
+
+  document.removeEventListener("click", handleClickOutside);
 });
 
 const menuItems = [
@@ -52,7 +101,10 @@ const menuItems = [
 const isActive = (path) => route.path === path;
 
 const handleLogout = async () => {
+  isAdminProfileOpen.value = false;
+
   await authStore.logout();
+
   router.push("/login");
 };
 </script>
@@ -224,6 +276,7 @@ const handleLogout = async () => {
         </div>
 
         <div class="flex items-center space-x-4">
+          <!-- Public Website Button -->
           <RouterLink
             to="/"
             target="_blank"
@@ -233,20 +286,108 @@ const handleLogout = async () => {
             <ExternalLink class="w-3.5 h-3.5" />
           </RouterLink>
 
+          <!-- ADMIN PROFILE DROPDOWN -->
           <div
-            class="flex items-center space-x-2 border-l pl-4 border-slate-200"
+            ref="adminDropdownRef"
+            class="relative flex items-center border-l pl-4 border-slate-200"
           >
-            <div
-              class="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs font-bold"
+            <!-- Profile Button -->
+            <button
+              type="button"
+              @click.stop="isAdminProfileOpen = !isAdminProfileOpen"
+              class="flex items-center space-x-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full pl-1.5 pr-3 py-1 transition"
             >
-              {{ authStore.user?.name?.charAt(0) || "A" }}
-            </div>
-            <div class="hidden sm:block text-left">
-              <div class="text-xs font-bold text-slate-800 leading-tight">
-                {{ authStore.user?.name }}
+              <!-- Profile Picture -->
+              <img
+                v-if="authStore.user?.avatar"
+                :src="storageUrl + authStore.user.avatar"
+                alt="Admin Avatar"
+                class="w-8 h-8 rounded-full object-cover border border-emerald-500"
+              />
+
+              <!-- Default Avatar -->
+              <div
+                v-else
+                class="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold"
+              >
+                {{ authStore.user?.name?.charAt(0) || "A" }}
               </div>
-              <div class="text-[10px] text-emerald-600 font-semibold">
-                সুপার অ্যাডমিন
+
+              <!-- Admin Name -->
+              <div class="hidden sm:block text-left">
+                <div
+                  class="text-xs font-bold text-slate-800 leading-tight max-w-[120px] truncate"
+                >
+                  {{ authStore.user?.name }}
+                </div>
+
+                <div class="text-[10px] text-emerald-600 font-semibold">
+                  অ্যাডমিন
+                </div>
+              </div>
+
+              <ChevronDown class="w-3.5 h-3.5 text-slate-500" />
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div
+              v-if="isAdminProfileOpen"
+              class="absolute right-0 top-full mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-sm"
+            >
+              <!-- Admin Information -->
+              <div class="px-4 py-2.5 border-b border-slate-100">
+                <p class="font-bold text-slate-800 truncate">
+                  {{ authStore.user?.name }}
+                </p>
+
+                <p class="text-xs font-mono text-emerald-700">
+                  {{ authStore.user?.member_code || authStore.user?.phone }}
+                </p>
+              </div>
+
+              <!-- Profile Settings -->
+              <div class="py-1">
+                <!-- Digital ID Card -->
+                <RouterLink
+                  to="/admin/profile?tab=id-card"
+                  @click="isAdminProfileOpen = false"
+                  class="flex items-center space-x-2.5 px-4 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                >
+                  <CreditCard class="w-4 h-4" />
+                  <span>ডিজিটাল আইডি কার্ড</span>
+                </RouterLink>
+
+                <!-- Profile & Picture Settings -->
+                <RouterLink
+                  to="/admin/profile?tab=profile"
+                  @click="isAdminProfileOpen = false"
+                  class="flex items-center space-x-2.5 px-4 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                >
+                  <UserCog class="w-4 h-4" />
+                  <span>প্রোফাইল সেটিংস</span>
+                </RouterLink>
+
+                <!-- Password Change -->
+                <RouterLink
+                  to="/admin/profile?tab=password"
+                  @click="isAdminProfileOpen = false"
+                  class="flex items-center space-x-2.5 px-4 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                >
+                  <KeyRound class="w-4 h-4" />
+                  <span>পাসওয়ার্ড পরিবর্তন</span>
+                </RouterLink>
+              </div>
+
+              <!-- Logout -->
+              <div class="border-t border-slate-100 pt-1">
+                <button
+                  type="button"
+                  @click="handleLogout"
+                  class="w-full flex items-center space-x-2.5 px-4 py-2 text-red-600 hover:bg-red-50 font-semibold transition"
+                >
+                  <LogOut class="w-4 h-4" />
+                  <span>লগআউট করুন</span>
+                </button>
               </div>
             </div>
           </div>
