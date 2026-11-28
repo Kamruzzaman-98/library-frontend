@@ -2,6 +2,7 @@
 import { ref, onMounted, reactive } from "vue";
 import apiClient from "../api/axios";
 import { useToastStore } from "../stores/toast";
+import Pagination from "../components/Pagination.vue";
 
 const toast = useToastStore();
 
@@ -10,6 +11,35 @@ const reservations = ref([]);
 const loading = ref(false);
 const wishlists = ref([]);
 const activeTab = ref("borrows");
+
+const pagination = reactive({
+  borrows: {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: null,
+    to: null,
+  },
+
+  wishlist: {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: null,
+    to: null,
+  },
+
+  reservations: {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: null,
+    to: null,
+  },
+});
 
 const isReviewModalOpen = ref(false);
 const submittingReview = ref(false);
@@ -43,29 +73,78 @@ const handleSubmitReview = async () => {
   }
 };
 
-const fetchData = async () => {
+const fetchData = async (tab = null) => {
   loading.value = true;
+
   try {
-    const [borrowRes, reserveRes, wishRes] = await Promise.all([
-      apiClient.get("/my-borrows"),
-      apiClient.get("/my-reservations"),
-      apiClient.get("/my-wishlist"),
-    ]);
-    records.value = borrowRes.data.data;
-    reservations.value = reserveRes.data.data;
-    wishlists.value = wishRes.data.data;
+    const tabs = tab ? [tab] : ["borrows", "reservations", "wishlist"];
+
+    await Promise.all(
+      tabs.map(async (key) => {
+        let res;
+
+        if (key === "borrows") {
+          res = await apiClient.get("/my-borrows", {
+            params: {
+              page: pagination.borrows.current_page,
+              per_page: pagination.borrows.per_page,
+            },
+          });
+
+          records.value = res.data.data.data;
+        } else if (key === "reservations") {
+          res = await apiClient.get("/my-reservations", {
+            params: {
+              page: pagination.reservations.current_page,
+              per_page: pagination.reservations.per_page,
+            },
+          });
+
+          reservations.value = res.data.data.data;
+        } else if (key === "wishlist") {
+          res = await apiClient.get("/my-wishlist", {
+            params: {
+              page: pagination.wishlist.current_page,
+              per_page: pagination.wishlist.per_page,
+            },
+          });
+
+          wishlists.value = res.data.data.data;
+        }
+
+        const data = res.data.data;
+
+        pagination[key].current_page = data.current_page;
+        pagination[key].last_page = data.last_page;
+        pagination[key].total = data.total;
+        pagination[key].from = data.from;
+        pagination[key].to = data.to;
+      }),
+    );
   } catch (err) {
     console.error("তথ্য লোড এরর:", err);
+    toast.error("তথ্য লোড করা যায়নি!");
   } finally {
     loading.value = false;
   }
+};
+
+const handlePageChange = async (tab, page) => {
+  if (page < 1 || page > pagination[tab].last_page) {
+    return;
+  }
+
+  pagination[tab].current_page = page;
+
+  await fetchData(tab);
 };
 
 const handleRemoveWishlist = async (bookId) => {
   try {
     const res = await apiClient.post("/wishlist/toggle", { book_id: bookId });
     toast.success(res.data.message);
-    await fetchData();
+    pagination.wishlist.current_page = 1;
+    await fetchData("wishlist");
   } catch (err) {
     toast.error("সরানো যায়নি!");
   }
@@ -76,7 +155,8 @@ const handleCancelReservation = async (id) => {
   try {
     const res = await apiClient.post(`/reservations/cancel/${id}`);
     toast.success(res.data.message);
-    await fetchData();
+    pagination.reservations.current_page = 1;
+    await fetchData("reservations");
   } catch (err) {
     toast.error("বাতিল করা যায়নি!");
   }
@@ -86,7 +166,8 @@ const handleClaimReservedBook = async (bookId) => {
   try {
     const res = await apiClient.post("/borrow-request", { book_id: bookId });
     toast.success(res.data.message);
-    await fetchData();
+    pagination.borrows.current_page = 1;
+    await fetchData("borrows");
   } catch (error) {
     toast.error(error.response?.data?.message || "আবেদন সম্পন্ন করা যায়নি!");
   }
@@ -122,7 +203,9 @@ onMounted(() => {
           "
           class="px-2 sm:px-4 py-3 rounded-lg text-xs sm:text-sm font-semibold transition"
         >
-          <span class="block">আমার বইসমূহ ({{ records.length }})</span>
+          <span class="block"
+            >আমার বইসমূহ ({{ pagination.borrows.total }})</span
+          >
         </button>
 
         <button
@@ -134,7 +217,9 @@ onMounted(() => {
           "
           class="px-2 sm:px-4 py-3 rounded-lg text-xs sm:text-sm font-semibold transition"
         >
-          <span class="block">পছন্দের তালিকা ({{ wishlists.length }})</span>
+          <span class="block"
+            >পছন্দের তালিকা ({{ pagination.wishlist.total }})</span
+          >
         </button>
 
         <button
@@ -146,7 +231,9 @@ onMounted(() => {
           "
           class="px-2 sm:px-4 py-3 rounded-lg text-xs sm:text-sm font-semibold transition"
         >
-          <span class="block">রিজার্ভেশন ({{ reservations.length }})</span>
+          <span class="block"
+            >রিজার্ভেশন ({{ pagination.reservations.total }})</span
+          >
         </button>
       </div>
     </div>
@@ -285,6 +372,10 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <Pagination
+          :meta="pagination.borrows"
+          @page-change="handlePageChange('borrows', $event)"
+        />
       </div>
     </div>
 
@@ -382,6 +473,10 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <Pagination
+          :meta="pagination.wishlist"
+          @page-change="handlePageChange('wishlist', $event)"
+        />
       </div>
     </div>
 
@@ -493,6 +588,10 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <Pagination
+          :meta="pagination.reservations"
+          @page-change="handlePageChange('reservations', $event)"
+        />
       </div>
     </div>
 
