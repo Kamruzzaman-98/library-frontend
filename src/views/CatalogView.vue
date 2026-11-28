@@ -250,7 +250,7 @@ onMounted(() => {
             :src="storageUrl + book.cover_image"
             :alt="book.title"
             loading="lazy"
-            class="w-full h-full object-contain group-hover:scale-105 transition duration-300"
+            class="w-full h-full object-contain"
           />
 
           <div v-else class="flex flex-col items-center text-slate-400">
@@ -280,29 +280,30 @@ onMounted(() => {
           </button>
         </div>
 
-        <!-- Book Information -->
-        <div class="book-info p-4 flex flex-col flex-1 gap-2">
+        <div class="book-info p-4 flex flex-col flex-1">
           <!-- Category -->
           <span
-            class="inline-block w-fit px-3 py-1 bg-[#eaf1fa] text-[#286090] rounded-full text-xs font-semibold"
+            class="inline-block w-fit px-3 py-1 bg-[#eaf1fa] text-[#286090] rounded-full text-xs font-semibold mb-2.5"
           >
             {{ book.category?.name || "অন্যান্য" }}
           </span>
 
           <!-- Title -->
-          <h3 class="text-base font-bold text-[#142b4a] line-clamp-2 min-h-10">
+          <h3
+            class="text-[15px] leading-5 font-bold text-[#142b4a] line-clamp-2"
+          >
             {{ book.title }}
           </h3>
 
-          <!-- Author -->
-          <p class="text-sm text-slate-500">
+          <!-- Author: ঠিক Title-এর নিচে -->
+          <p class="text-[13px] leading-5 text-slate-500">
             লেখক: {{ book.author || "অজানা" }}
           </p>
 
           <!-- Rating -->
           <button
             @click="openBookReviews(book)"
-            class="flex items-center gap-1 w-fit text-sm text-amber-500 hover:text-amber-600"
+            class="flex items-center gap-1 w-fit text-[13px] leading-5 text-amber-500 hover:text-amber-600 mt-1"
           >
             <span>★</span>
             <span class="font-bold">
@@ -318,7 +319,7 @@ onMounted(() => {
           </button>
 
           <!-- Shelf -->
-          <p v-if="book.shelf_no" class="text-xs text-slate-500">
+          <p v-if="book.shelf_no" class="text-xs leading-4 text-slate-500 mt-1">
             শেলফ নং: {{ book.shelf_no }}
           </p>
 
@@ -339,8 +340,6 @@ onMounted(() => {
                 }}
               </span>
             </div>
-
-            <!-- Borrow Button -->
             <button
               v-if="book.available_copies > 0"
               @click="handleRequestBook(book.id)"
