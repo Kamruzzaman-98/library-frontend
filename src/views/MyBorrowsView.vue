@@ -9,8 +9,7 @@ const records = ref([]);
 const reservations = ref([]);
 const loading = ref(false);
 const wishlists = ref([]);
-
-// ================= REVIEW FUNCTIONALITY START =================
+const activeTab = ref("borrows");
 
 const isReviewModalOpen = ref(false);
 const submittingReview = ref(false);
@@ -99,181 +98,139 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-4 py-8 space-y-8">
-    <!-- ২. আমার ওয়েটিং লিস্ট (Book Reservations) -->
-    <div
-      v-if="reservations.length > 0"
-      class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden"
-    >
-      <div class="px-6 py-4 border-b border-slate-100 bg-amber-50/50">
-        <h2 class="text-base font-bold text-slate-800">
-          আমার রিজার্ভকৃত বইসমূহ (Waitlist)
-        </h2>
-      </div>
-      <table class="w-full text-left text-sm text-slate-600">
-        <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
-          <tr>
-            <th class="py-3 px-4">বইয়ের নাম</th>
-            <th class="py-3 px-4">লেখক</th>
-            <th class="py-3 px-4">স্ট্যাটাস</th>
-            <th class="py-3 px-4 text-right">অ্যাকশন</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-for="res in reservations" :key="res.id">
-            <td class="py-3 px-4 font-semibold text-slate-800">
-              {{ res.book?.title }}
-            </td>
-            <td class="py-3 px-4">{{ res.book?.author }}</td>
-            <td class="py-3 px-4">
-              <span
-                v-if="res.status === 'notified'"
-                class="px-2.5 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-bold animate-pulse"
-              >
-                বইটি ফেরত এসেছে! সংগ্রহ করুন
-              </span>
-              <span
-                v-else-if="res.status === 'waiting'"
-                class="px-2.5 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-medium"
-              >
-                সিরিয়ালে অপেক্ষমান
-              </span>
-              <span
-                v-else
-                class="px-2.5 py-0.5 rounded-full text-xs bg-slate-100 text-slate-500"
-              >
-                {{ res.status }}
-              </span>
-            </td>
-            <td class="py-3 px-4 text-right space-x-3">
-              <button
-                v-if="res.status === 'notified'"
-                @click="handleClaimReservedBook(res.book_id)"
-                class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-semibold"
-              >
-                পড়ার আবেদন করুন
-              </button>
-              <button
-                v-if="res.status === 'waiting' || res.status === 'notified'"
-                @click="handleCancelReservation(res.id)"
-                class="text-xs text-red-500 hover:underline font-semibold"
-              >
-                বাতিল করুন
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+  <div class="max-w-5xl mx-auto px-4 py-8 space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">আমার লাইব্রেরি</h1>
+
+      <p class="text-sm text-slate-500 mt-1">
+        আপনার বই সংগ্রহ, পছন্দের তালিকা এবং রিজার্ভেশন পরিচালনা করুন।
+      </p>
     </div>
 
-    <!-- আমার পছন্দের তালিকা (Reading Wishlist) -->
-    <div
-      v-if="wishlists.length > 0"
-      class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden"
-    >
-      <div
-        class="px-6 py-4 border-b border-slate-100 bg-rose-50/40 flex justify-between items-center"
-      >
-        <h2 class="text-base font-bold text-slate-800">
-          আমার পছন্দের তালিকা (Wishlist — {{ wishlists.length }} টি)
-        </h2>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm text-slate-600">
-          <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
-            <tr>
-              <th class="py-3 px-4">বইয়ের নাম</th>
-              <th class="py-3 px-4">লেখক ও ক্যাটাগরি</th>
-              <th class="py-3 px-4">অবস্থা</th>
-              <th class="py-3 px-4 text-right">অ্যাকশন</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="wish in wishlists" :key="wish.id">
-              <td class="py-3 px-4 font-semibold text-slate-800">
-                {{ wish.book?.title }}
-              </td>
-              <td class="py-3 px-4 text-xs">
-                {{ wish.book?.author }} &bull; {{ wish.book?.category?.name }}
-              </td>
-              <td class="py-3 px-4">
-                <span
-                  v-if="wish.book?.available_copies > 0"
-                  class="text-xs text-emerald-600 font-bold"
-                >
-                  মজুদ আছে ({{ wish.book?.available_copies }} কপি)
-                </span>
-                <span v-else class="text-xs text-red-500 font-semibold"
-                  >স্টক শেষ</span
-                >
-              </td>
-              <td class="py-3 px-4 text-right space-x-3">
-                <button
-                  v-if="wish.book?.available_copies > 0"
-                  @click="handleClaimReservedBook(wish.book_id)"
-                  class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-semibold"
-                >
-                  পড়ার আবেদন করুন
-                </button>
-                <button
-                  @click="handleRemoveWishlist(wish.book_id)"
-                  class="text-xs text-red-500 hover:underline font-semibold"
-                >
-                  সরিয়ে ফেলুন
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+    <!-- ================= TAB NAVIGATION ================= -->
+
+    <div class="bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
+      <div class="grid grid-cols-3 gap-2">
+        <!-- TAB 1: BORROWS -->
+
+        <button
+          @click="activeTab = 'borrows'"
+          :class="
+            activeTab === 'borrows'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50'
+          "
+          class="px-2 sm:px-4 py-3 rounded-lg text-xs sm:text-sm font-semibold transition"
+        >
+          <span class="block">আমার বইসমূহ ({{ records.length }})</span>
+        </button>
+
+        <button
+          @click="activeTab = 'wishlist'"
+          :class="
+            activeTab === 'wishlist'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50'
+          "
+          class="px-2 sm:px-4 py-3 rounded-lg text-xs sm:text-sm font-semibold transition"
+        >
+          <span class="block">পছন্দের তালিকা ({{ wishlists.length }})</span>
+        </button>
+
+        <button
+          @click="activeTab = 'reservations'"
+          :class="
+            activeTab === 'reservations'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50'
+          "
+          class="px-2 sm:px-4 py-3 rounded-lg text-xs sm:text-sm font-semibold transition"
+        >
+          <span class="block">রিজার্ভেশন ({{ reservations.length }})</span>
+        </button>
       </div>
     </div>
 
-    <!-- ৩. আমার বই সংগ্রহের হিস্ট্রি -->
     <div
-      class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden"
+      v-if="activeTab === 'borrows'"
+      class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
     >
-      <div class="px-6 py-4 border-b border-slate-100">
+      <!-- Header -->
+
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-100">
         <h2 class="text-base font-bold text-slate-800">
           আমার বই সংগ্রহের হিস্ট্রি
         </h2>
+
+        <p class="text-xs text-slate-500 mt-1">
+          আপনার ইস্যুকৃত এবং ফেরত দেওয়া বইয়ের তালিকা।
+        </p>
       </div>
 
-      <div v-if="loading" class="text-center py-8 text-slate-500">
-        লোড হচ্ছে...
+      <!-- Loading -->
+
+      <div v-if="loading" class="text-center py-12 text-slate-500">
+        <div
+          class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto mb-3"
+        ></div>
+
+        তথ্য লোড হচ্ছে...
       </div>
-      <div
-        v-else-if="records.length === 0"
-        class="text-center py-8 text-slate-400 p-6"
-      >
-        আপনি এখনও কোনো বইয়ের জন্য আবেদন করেননি।
+
+      <div v-else-if="records.length === 0" class="text-center py-12 px-4">
+        <div class="text-4xl mb-3">📚</div>
+
+        <h3 class="font-semibold text-slate-700">এখনো কোনো বই সংগ্রহ করেননি</h3>
+
+        <p class="text-sm text-slate-400 mt-1">
+          আপনার বই সংগ্রহের ইতিহাস এখানে দেখা যাবে।
+        </p>
       </div>
+
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-sm text-slate-600">
           <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
             <tr>
-              <th class="py-3 px-4">বইয়ের নাম</th>
-              <th class="py-3 px-4">ইস্যুর তারিখ</th>
-              <th class="py-3 px-4">ফেরতের শেষ তারিখ</th>
-              <th class="py-3 px-4">বকেয়া জরিমানা</th>
-              <th class="py-3 px-4">স্ট্যাটাস</th>
+              <th class="py-3 px-4 whitespace-nowrap">বইয়ের নাম</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">ইস্যুর তারিখ</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">ফেরতের শেষ তারিখ</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">বকেয়া জরিমানা</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">স্ট্যাটাস</th>
             </tr>
           </thead>
+
           <tbody class="divide-y divide-slate-100">
-            <tr v-for="item in records" :key="item.id">
-              <td class="py-3 px-4">
+            <tr
+              v-for="item in records"
+              :key="item.id"
+              class="hover:bg-slate-50/70 transition"
+            >
+              <td class="py-3 px-4 min-w-[180px]">
                 <div class="font-semibold text-slate-800">
                   {{ item.book?.title }}
                 </div>
-                <div class="text-xs text-slate-400">
+
+                <div class="text-xs text-slate-400 mt-1">
                   {{ item.book?.author }}
                 </div>
               </td>
-              <td class="py-3 px-4">{{ item.issue_date || "---" }}</td>
-              <td class="py-3 px-4 font-medium text-amber-700">
+
+              <td class="py-3 px-4 whitespace-nowrap text-xs">
+                {{ item.issue_date || "---" }}
+              </td>
+
+              <td
+                class="py-3 px-4 whitespace-nowrap text-xs font-medium text-amber-700"
+              >
                 {{ item.due_date || "---" }}
               </td>
+
               <td
-                class="py-3 px-4 font-bold"
+                class="py-3 px-4 whitespace-nowrap font-bold text-xs"
                 :class="
                   item.fine_amount > 0 ? 'text-red-600' : 'text-slate-400'
                 "
@@ -284,69 +241,289 @@ onMounted(() => {
                     : "০ ৳"
                 }}
               </td>
-              <td class="py-3 px-4">
+
+              <td class="py-3 px-4 whitespace-nowrap">
                 <span
                   v-if="item.status === 'pending'"
-                  class="px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 font-medium"
-                  >আবেদন পেন্ডিং</span
+                  class="px-2 py-1 rounded-full text-xs bg-amber-100 text-amber-800 font-medium"
                 >
+                  আবেদন পেন্ডিং
+                </span>
+
                 <span
                   v-else-if="item.status === 'issued'"
-                  class="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-800 font-medium"
-                  >পড়ছেন (হাতে আছে)</span
+                  class="px-2 py-1 rounded-full text-xs bg-blue-100 text-blue-800 font-medium"
                 >
+                  পড়ছেন (হাতে আছে)
+                </span>
+
                 <div
                   v-else-if="item.status === 'returned'"
-                  class="flex items-center space-x-2"
+                  class="flex flex-col items-start gap-2"
                 >
                   <span
-                    class="px-2 py-0.5 rounded text-xs bg-emerald-100 text-emerald-800 font-medium"
-                    >ফেরত দেওয়া হয়েছে</span
+                    class="px-2 py-1 rounded-full text-xs bg-emerald-100 text-emerald-800 font-medium"
                   >
+                    ফেরত দেওয়া হয়েছে
+                  </span>
+
                   <button
                     @click="openReviewModal(item.book)"
-                    class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded font-semibold transition"
+                    class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-3 py-1.5 rounded-lg font-semibold transition"
                   >
                     ★ রিভিউ দিন
                   </button>
                 </div>
+
                 <span
                   v-else
-                  class="px-2 py-0.5 rounded text-xs bg-red-100 text-red-800 font-medium"
-                  >বাতিল</span
+                  class="px-2 py-1 rounded-full text-xs bg-red-100 text-red-800 font-medium"
                 >
+                  বাতিল
+                </span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
-    <!-- Book Rating & Review Modal -->
+
+    <!-- TAB 2: WISHLIST -->
+
+    <div
+      v-if="activeTab === 'wishlist'"
+      class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
+    >
+      <!-- Header -->
+
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-100 bg-rose-50/40">
+        <h2 class="text-base font-bold text-slate-800">আমার পছন্দের তালিকা</h2>
+
+        <p class="text-xs text-slate-500 mt-1">
+          আপনার পছন্দের বইগুলো এখানে সংরক্ষিত রয়েছে।
+        </p>
+      </div>
+
+      <div v-if="wishlists.length === 0" class="text-center py-12 px-4">
+        <div class="text-4xl mb-3">❤️</div>
+
+        <h3 class="font-semibold text-slate-700">আপনার Wishlist এখনো খালি</h3>
+
+        <p class="text-sm text-slate-400 mt-1">
+          পছন্দের বই Wishlist-এ যোগ করলে এখানে দেখতে পাবেন।
+        </p>
+      </div>
+
+      <div v-else class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
+            <tr>
+              <th class="py-3 px-4 whitespace-nowrap">বইয়ের নাম</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">লেখক ও ক্যাটাগরি</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">অবস্থা</th>
+
+              <th class="py-3 px-4 text-right whitespace-nowrap">অ্যাকশন</th>
+            </tr>
+          </thead>
+
+          <tbody class="divide-y divide-slate-100">
+            <tr
+              v-for="wish in wishlists"
+              :key="wish.id"
+              class="hover:bg-slate-50/70 transition"
+            >
+              <td class="py-3 px-4 min-w-[150px]">
+                <div class="font-semibold text-slate-800">
+                  {{ wish.book?.title }}
+                </div>
+              </td>
+
+              <td class="py-3 px-4 text-xs min-w-[150px]">
+                {{ wish.book?.author }}
+
+                <span class="text-slate-300"> • </span>
+
+                {{ wish.book?.category?.name }}
+              </td>
+
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span
+                  v-if="wish.book?.available_copies > 0"
+                  class="text-xs text-emerald-600 font-bold"
+                >
+                  মজুদ আছে ({{ wish.book?.available_copies }} কপি)
+                </span>
+
+                <span v-else class="text-xs text-red-500 font-semibold">
+                  স্টক শেষ
+                </span>
+              </td>
+
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <div class="flex justify-end items-center gap-3">
+                  <button
+                    v-if="wish.book?.available_copies > 0"
+                    @click="handleClaimReservedBook(wish.book_id)"
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+                  >
+                    পড়ার আবেদন
+                  </button>
+
+                  <button
+                    @click="handleRemoveWishlist(wish.book_id)"
+                    class="text-xs text-red-500 hover:text-red-700 font-semibold transition"
+                  >
+                    সরিয়ে ফেলুন
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: RESERVATIONS -->
+
+    <div
+      v-if="activeTab === 'reservations'"
+      class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
+    >
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-100 bg-amber-50/50">
+        <h2 class="text-base font-bold text-slate-800">
+          আমার রিজার্ভকৃত বইসমূহ
+        </h2>
+
+        <p class="text-xs text-slate-500 mt-1">
+          আপনার অপেক্ষমান এবং সংগ্রহের জন্য প্রস্তুত বইয়ের তালিকা।
+        </p>
+      </div>
+
+      <div v-if="reservations.length === 0" class="text-center py-12 px-4">
+        <div class="text-4xl mb-3">🔖</div>
+
+        <h3 class="font-semibold text-slate-700">
+          বর্তমানে কোনো রিজার্ভেশন নেই
+        </h3>
+
+        <p class="text-sm text-slate-400 mt-1">
+          রিজার্ভ করা বইগুলো এখানে দেখতে পাবেন।
+        </p>
+      </div>
+
+      <div v-else class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
+            <tr>
+              <th class="py-3 px-4 whitespace-nowrap">বইয়ের নাম</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">লেখক</th>
+
+              <th class="py-3 px-4 whitespace-nowrap">স্ট্যাটাস</th>
+
+              <th class="py-3 px-4 text-right whitespace-nowrap">অ্যাকশন</th>
+            </tr>
+          </thead>
+
+          <tbody class="divide-y divide-slate-100">
+            <tr
+              v-for="res in reservations"
+              :key="res.id"
+              class="hover:bg-slate-50/70 transition"
+            >
+              <td class="py-3 px-4 font-semibold text-slate-800 min-w-[150px]">
+                {{ res.book?.title }}
+              </td>
+
+              <td class="py-3 px-4 text-sm">
+                {{ res.book?.author }}
+              </td>
+
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span
+                  v-if="res.status === 'notified'"
+                  class="px-2.5 py-1 rounded-full text-xs bg-emerald-100 text-emerald-800 font-bold"
+                >
+                  বইটি ফেরত এসেছে!
+                </span>
+
+                <span
+                  v-else-if="res.status === 'waiting'"
+                  class="px-2.5 py-1 rounded-full text-xs bg-amber-100 text-amber-800 font-medium"
+                >
+                  সিরিয়ালে অপেক্ষমান
+                </span>
+
+                <span
+                  v-else
+                  class="px-2.5 py-1 rounded-full text-xs bg-slate-100 text-slate-500"
+                >
+                  {{ res.status }}
+                </span>
+              </td>
+
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <div class="flex justify-end items-center gap-3">
+                  <button
+                    v-if="res.status === 'notified'"
+                    @click="handleClaimReservedBook(res.book_id)"
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+                  >
+                    পড়ার আবেদন
+                  </button>
+
+                  <button
+                    v-if="res.status === 'waiting' || res.status === 'notified'"
+                    @click="handleCancelReservation(res.id)"
+                    class="text-xs text-red-500 hover:text-red-700 font-semibold transition"
+                  >
+                    বাতিল করুন
+                  </button>
+
+                  <span
+                    v-if="res.status !== 'waiting' && res.status !== 'notified'"
+                    class="text-xs text-slate-400"
+                  >
+                    ---
+                  </span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- REVIEW MODAL (OUTSIDE ALL TABS) -->
+
     <div
       v-if="isReviewModalOpen"
-      style="
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.65);
-        z-index: 60;
-      "
-      class="flex items-center justify-center p-4"
+      class="fixed inset-0 bg-slate-900/65 z-[60] flex items-center justify-center p-4"
+      @click.self="isReviewModalOpen = false"
     >
       <div
-        class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+        class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
       >
-        <div class="flex justify-between items-center border-b pb-3">
+        <!-- Modal Header -->
+
+        <div
+          class="flex justify-between items-center border-b border-slate-100 pb-3"
+        >
           <div>
             <h3 class="text-lg font-bold text-slate-800">
               বইটি সম্পর্কে আপনার মতামত
             </h3>
-            <p class="text-xs text-emerald-700 font-semibold">
+
+            <p class="text-xs text-emerald-700 font-semibold mt-1">
               {{ selectedBookForReview?.title }}
             </p>
           </div>
+
           <button
             @click="isReviewModalOpen = false"
-            class="text-slate-400 hover:text-slate-600 text-2xl leading-none"
+            class="text-slate-400 hover:text-slate-600 text-2xl"
           >
             &times;
           </button>
@@ -354,16 +531,17 @@ onMounted(() => {
 
         <form @submit.prevent="handleSubmitReview" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-2"
-              >রেটিং নির্বাচন করুন *</label
-            >
-            <div class="flex items-center space-x-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-2">
+              রেটিং নির্বাচন করুন *
+            </label>
+
+            <div class="flex flex-wrap items-center gap-2">
               <button
                 v-for="star in 5"
                 :key="star"
                 type="button"
                 @click="reviewForm.rating = star"
-                class="text-3xl transition transform hover:scale-110 focus:outline-none"
+                class="text-3xl transition transform hover:scale-110"
                 :class="
                   star <= reviewForm.rating
                     ? 'text-amber-400'
@@ -372,36 +550,39 @@ onMounted(() => {
               >
                 ★
               </button>
-              <span class="text-xs font-semibold text-slate-500 ml-2"
-                >({{ reviewForm.rating }} / ৫ স্টার)</span
-              >
+
+              <span class="text-xs font-semibold text-slate-500">
+                ({{ reviewForm.rating }} / ৫ স্টার)
+              </span>
             </div>
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-slate-700"
-              >সংক্ষিপ্ত রিভিউ (ঐচ্ছিক)</label
-            >
+            <label class="block text-sm font-semibold text-slate-700">
+              সংক্ষিপ্ত রিভিউ (ঐচ্ছিক)
+            </label>
+
             <textarea
               v-model="reviewForm.comment"
-              rows="3"
+              rows="4"
               placeholder="বইটি পড়ে কেমন লাগল? অন্য পাঠকদের জন্য লিখুন..."
-              class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+              class="mt-2 w-full border border-slate-300 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
             ></textarea>
           </div>
 
-          <div class="flex justify-end space-x-2 pt-3 border-t">
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               @click="isReviewModalOpen = false"
-              class="px-4 py-2 text-sm bg-slate-100 rounded-lg"
+              class="px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition"
             >
               বাতিল
             </button>
+
             <button
               type="submit"
               :disabled="submittingReview"
-              class="px-5 py-2 text-sm bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700"
+              class="px-5 py-2 text-sm bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 transition disabled:opacity-50"
             >
               {{ submittingReview ? "সেভ হচ্ছে..." : "রিভিউ জমা দিন" }}
             </button>
