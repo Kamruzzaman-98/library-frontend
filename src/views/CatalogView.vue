@@ -6,10 +6,8 @@ import { useAuthStore } from "../stores/auth";
 
 import { useToastStore } from "../stores/toast";
 
-//For image
 const storageUrl =
-  import.meta.env.VITE_STORAGE_BASE_URL ||
-  "[http://127.0.0.1:8000](http://127.0.0.1:8000)";
+  import.meta.env.VITE_STORAGE_BASE_URL || "http://127.0.0.1:8000";
 
 const books = ref([]);
 const categories = ref([]);
@@ -23,6 +21,7 @@ const toast = useToastStore();
 const reservingBookId = ref(null);
 
 const wishlistedBookIds = ref([]);
+const wishlistLoadingId = ref(null);
 
 const fetchMyWishlistIds = async () => {
   if (!authStore.isAuthenticated) {
@@ -33,7 +32,7 @@ const fetchMyWishlistIds = async () => {
   try {
     const res = await apiClient.get("/my-wishlist");
 
-    wishlistedBookIds.value = res.data.data.map((item) => item.book_id);
+    wishlistedBookIds.value = res.data.data.map((item) => Number(item.book_id));
   } catch (err) {
     console.error(err);
   }
@@ -45,13 +44,19 @@ const handleToggleWishlist = async (bookId) => {
     return;
   }
 
+  if (wishlistLoadingId.value === bookId) return;
+
+  wishlistLoadingId.value = bookId;
+
   try {
     const res = await apiClient.post("/wishlist/toggle", {
       book_id: bookId,
     });
 
     if (res.data.added) {
-      wishlistedBookIds.value.push(bookId);
+      if (!wishlistedBookIds.value.includes(Number(bookId))) {
+        wishlistedBookIds.value.push(Number(bookId));
+      }
     } else {
       wishlistedBookIds.value = wishlistedBookIds.value.filter(
         (id) => id !== bookId,
@@ -61,6 +66,8 @@ const handleToggleWishlist = async (bookId) => {
     toast.success(res.data.message);
   } catch (err) {
     toast.error("উইশলিস্ট আপডেট করা যায়নি!");
+  } finally {
+    wishlistLoadingId.value = null;
   }
 };
 
@@ -146,7 +153,6 @@ const openBookReviews = async (book) => {
   }
 };
 
-// সার্চ বা ক্যাটাগরি বদলালে অটো ফেচ হবে
 watch([search, selectedCategory], () => {
   fetchBooks();
 });
@@ -202,6 +208,7 @@ onMounted(() => {
     </div>
 
     <!-- Books Grid -->
+
     <div
       v-else
       class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"
@@ -209,121 +216,135 @@ onMounted(() => {
       <div
         v-for="book in books"
         :key="book.id"
-        class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col justify-between hover:shadow-md transition"
+        class="group bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
       >
+        <!-- Book Cover -->
         <div
-          class="h-48 bg-slate-100 flex items-center justify-center overflow-hidden"
+          class="relative h-[245px] bg-[#eef1f6] flex items-center justify-center p-3 overflow-hidden"
         >
           <img
             v-if="book.cover_image"
             :src="storageUrl + book.cover_image"
             :alt="book.title"
-            class="h-full w-full object-cover"
+            loading="lazy"
+            class="w-full h-full object-contain group-hover:scale-105 transition duration-300"
           />
-          <span v-else class="text-slate-400 font-medium">কভার ছবি নেই</span>
+
+          <div v-else class="flex flex-col items-center text-slate-400">
+            <span class="text-5xl">📚</span>
+            <span class="text-xs mt-2">কভার ছবি নেই</span>
+          </div>
+
+          <!-- Wishlist -->
+          <button
+            @click.stop="handleToggleWishlist(book.id)"
+            class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-red-50 transition"
+            :title="
+              wishlistedBookIds.includes(Number(book.id))
+                ? 'পছন্দের তালিকা থেকে সরান'
+                : 'পছন্দের তালিকায় রাখুন'
+            "
+            :disabled="wishlistLoadingId === book.id"
+          >
+            <Heart
+              class="w-5 h-5"
+              :class="
+                wishlistedBookIds.includes(Number(book.id))
+                  ? 'fill-red-500 text-red-500'
+                  : 'text-slate-400'
+              "
+            />
+          </button>
         </div>
 
-        <div class="p-4 flex-grow">
+        <!-- Book Information -->
+        <div class="book-info p-4 flex flex-col flex-1 gap-2">
+          <!-- Category -->
           <span
-            class="text-xs bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded"
+            class="inline-block w-fit px-3 py-1 bg-[#eaf1fa] text-[#286090] rounded-full text-xs font-semibold"
           >
-            {{ book.category?.name }}
+            {{ book.category?.name || "অন্যান্য" }}
           </span>
 
-          <div class="flex items-center justify-between gap-2 mt-2">
-            <!-- Book Title -->
-            <h3 class="text-lg font-bold text-slate-800 line-clamp-1 flex-1">
-              {{ book.title }}
-            </h3>
+          <!-- Title -->
+          <h3 class="text-base font-bold text-[#142b4a] line-clamp-2 min-h-10">
+            {{ book.title }}
+          </h3>
 
-            <button
-              @click.stop="handleToggleWishlist(book.id)"
-              :disabled="wishlistLoadingId === book.id"
-              class="shrink-0 p-1.5 rounded-full hover:bg-red-50 transition"
-              :title="
-                wishlistedBookIds.includes(Number(book.id))
-                  ? 'পছন্দের তালিকা থেকে সরান'
-                  : 'পছন্দের তালিকায় রাখুন'
-              "
-            >
-              <Heart
-                class="w-5 h-5 transition"
-                :class="
-                  wishlistedBookIds.includes(Number(book.id))
-                    ? 'fill-red-500 text-red-500'
-                    : 'text-slate-400'
-                "
-              />
-            </button>
-          </div>
-          <p class="text-sm text-slate-600">লেখক: {{ book.author }}</p>
+          <!-- Author -->
+          <p class="text-sm text-slate-500">
+            লেখক: {{ book.author || "অজানা" }}
+          </p>
+
+          <!-- Rating -->
           <button
             @click="openBookReviews(book)"
-            class="mt-2 inline-flex items-center space-x-1 text-xs font-semibold text-amber-600 hover:text-amber-700 bg-amber-50 px-2 py-0.5 rounded w-fit"
-            title="পাঠকদের রিভিউ পড়ুন"
+            class="flex items-center gap-1 w-fit text-sm text-amber-500 hover:text-amber-600"
           >
-            <span
-              >★
+            <span>★</span>
+            <span class="font-bold">
               {{
                 book.reviews_avg_rating
                   ? Number(book.reviews_avg_rating).toFixed(1)
                   : "নতুন"
-              }}</span
-            >
-            <span class="text-slate-400 font-normal"
-              >({{ book.reviews_count || 0 }} রিভিউ)</span
-            >
+              }}
+            </span>
+            <span class="text-xs text-slate-400">
+              ({{ book.reviews_count || 0 }} রিভিউ)
+            </span>
           </button>
-          <p v-if="book.shelf_no" class="text-xs text-slate-500 mt-1">
+
+          <!-- Shelf -->
+          <p v-if="book.shelf_no" class="text-xs text-slate-500">
             শেলফ নং: {{ book.shelf_no }}
           </p>
-        </div>
 
-        <div
-          class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex justify-between items-center text-xs"
-        >
-          <span
-            :class="
-              book.available_copies > 0
-                ? 'text-emerald-600 font-semibold'
-                : 'text-red-500 font-semibold'
-            "
-          >
-            {{
-              book.available_copies > 0
-                ? `মজুদ: ${book.available_copies} টি`
-                : "স্টক শেষ"
-            }}
-          </span>
-          <span class="text-slate-400">মোট কপি: {{ book.total_copies }}</span>
-        </div>
+          <!-- Stock Information -->
+          <div class="border-t border-slate-100 pt-3 mt-auto">
+            <div class="flex justify-between items-center text-xs mb-3">
+              <span
+                :class="
+                  book.available_copies > 0
+                    ? 'text-emerald-600 font-bold'
+                    : 'text-red-500 font-bold'
+                "
+              >
+                {{
+                  book.available_copies > 0
+                    ? `উপলব্ধ: ${book.available_copies} টি`
+                    : "স্টক শেষ"
+                }}
+              </span>
+            </div>
 
-        <div class="p-3 bg-white border-t border-slate-100">
-          <button
-            v-if="book.available_copies > 0"
-            @click="handleRequestBook(book.id)"
-            :disabled="requestingBookId === book.id"
-            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-1.5 rounded-lg text-xs transition"
-          >
-            {{
-              requestingBookId === book.id
-                ? "আবেদন হচ্ছে..."
-                : "পড়ার আবেদন করুন"
-            }}
-          </button>
+            <!-- Borrow Button -->
+            <button
+              v-if="book.available_copies > 0"
+              @click="handleRequestBook(book.id)"
+              :disabled="requestingBookId === book.id"
+              class="w-full bg-[#142b4a] hover:bg-[#286090] disabled:opacity-50 text-white py-2.5 rounded-lg text-sm font-semibold transition"
+            >
+              {{
+                requestingBookId === book.id
+                  ? "আবেদন হচ্ছে..."
+                  : "পড়ার আবেদন করুন"
+              }}
+            </button>
 
-          <button
-            v-else
-            @click="handleReserveBook(book.id)"
-            :disabled="reservingBookId === book.id"
-            class="w-full bg-amber-500 hover:bg-amber-600 text-white font-medium py-1.5 rounded-lg text-xs transition"
-          >
-            {{
-              reservingBookId === book.id
-                ? "রিজার্ভ হচ্ছে..."
-                : "রিজার্ভ করুন (Waitlist)"
-            }}
-          </button>
+            <!-- Reserve Button -->
+            <button
+              v-else
+              @click="handleReserveBook(book.id)"
+              :disabled="reservingBookId === book.id"
+              class="w-full bg-[#ffbd59] hover:bg-amber-500 disabled:opacity-50 text-[#142b4a] py-2.5 rounded-lg text-sm font-bold transition"
+            >
+              {{
+                reservingBookId === book.id
+                  ? "রিজার্ভ হচ্ছে..."
+                  : "রিজার্ভ করুন (Waitlist)"
+              }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
