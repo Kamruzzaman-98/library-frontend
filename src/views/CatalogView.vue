@@ -3,14 +3,15 @@ import { ref, onMounted, watch } from "vue";
 import { Heart } from "lucide-vue-next";
 import apiClient from "../api/axios";
 import { useAuthStore } from "../stores/auth";
-
 import { useToastStore } from "../stores/toast";
+import Pagination from "../components/Pagination.vue";
 
 const storageUrl =
   import.meta.env.VITE_STORAGE_BASE_URL || "http://127.0.0.1:8000";
 
 const books = ref([]);
 const categories = ref([]);
+const paginationMeta = ref(null);
 const search = ref("");
 const selectedCategory = ref("");
 const loading = ref(false);
@@ -80,20 +81,42 @@ const fetchCategories = async () => {
   }
 };
 
-const fetchBooks = async () => {
+const fetchBooks = async (page = 1) => {
   loading.value = true;
+
   try {
     const params = {};
+
     if (search.value) params.search = search.value;
-    if (selectedCategory.value) params.category_id = selectedCategory.value;
+    if (selectedCategory.value) {
+      params.category_id = selectedCategory.value;
+    }
+
+    params.page = page;
 
     const res = await apiClient.get("/books", { params });
-    books.value = res.data.data.data; // paginate response
+
+    books.value = res.data.data.data;
+
+    paginationMeta.value = {
+      current_page: res.data.data.current_page,
+      last_page: res.data.data.last_page,
+      total: res.data.data.total,
+      from: res.data.data.from,
+      to: res.data.data.to,
+    };
   } catch (err) {
     console.error("বই লোড এরর:", err);
+
+    books.value = [];
+    paginationMeta.value = null;
   } finally {
     loading.value = false;
   }
+};
+
+const handlePageChange = (page) => {
+  fetchBooks(page);
 };
 
 const handleRequestBook = async (bookId) => {
@@ -154,7 +177,7 @@ const openBookReviews = async (book) => {
 };
 
 watch([search, selectedCategory], () => {
-  fetchBooks();
+  fetchBooks(1);
 });
 
 onMounted(() => {
@@ -348,6 +371,12 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    <!-- Pagination Component -->
+    <Pagination
+      v-if="!loading && paginationMeta"
+      :meta="paginationMeta"
+      @page-change="handlePageChange"
+    />
   </div>
   <!-- Book Reviews Reader Modal -->
   <div
