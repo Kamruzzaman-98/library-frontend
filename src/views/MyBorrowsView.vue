@@ -4,6 +4,9 @@ import apiClient from "../api/axios";
 import { useToastStore } from "../stores/toast";
 import Pagination from "../components/Pagination.vue";
 
+const storageUrl =
+  import.meta.env.VITE_STORAGE_BASE_URL || "http://127.0.0.1:8000";
+
 const toast = useToastStore();
 
 const records = ref([]);
@@ -385,98 +388,185 @@ onMounted(() => {
       v-if="activeTab === 'wishlist'"
       class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden"
     >
-      <!-- Header -->
+      <!-- Wishlist Header -->
 
-      <div class="px-4 sm:px-6 py-4 border-b border-slate-100 bg-rose-50/40">
-        <h2 class="text-base font-bold text-slate-800">আমার পছন্দের তালিকা</h2>
+      <div class="px-4 sm:px-6 py-5 border-b border-slate-100">
+        <div class="flex justify-between items-center flex-wrap gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">❤️ আমার পছন্দের বই</h2>
 
-        <p class="text-xs text-slate-500 mt-1">
-          আপনার পছন্দের বইগুলো এখানে সংরক্ষিত রয়েছে।
-        </p>
+            <p class="text-xs text-slate-500 mt-1">
+              আপনার পছন্দের বইগুলো এখানে সংরক্ষিত রয়েছে।
+            </p>
+          </div>
+
+          <span
+            class="text-xs font-semibold bg-rose-50 text-rose-600 px-3 py-2 rounded-full"
+          >
+            {{ pagination.wishlist.total }} টি বই
+          </span>
+        </div>
       </div>
 
-      <div v-if="wishlists.length === 0" class="text-center py-12 px-4">
-        <div class="text-4xl mb-3">❤️</div>
+      <!-- Loading -->
+
+      <div v-if="loading" class="text-center py-12 text-slate-500">
+        <div
+          class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto mb-3"
+        ></div>
+
+        তথ্য লোড হচ্ছে...
+      </div>
+
+      <!-- Empty State -->
+
+      <div v-else-if="wishlists.length === 0" class="text-center py-16 px-4">
+        <div class="text-5xl mb-4">❤️</div>
 
         <h3 class="font-semibold text-slate-700">আপনার Wishlist এখনো খালি</h3>
 
-        <p class="text-sm text-slate-400 mt-1">
+        <p class="text-sm text-slate-400 mt-2">
           পছন্দের বই Wishlist-এ যোগ করলে এখানে দেখতে পাবেন।
         </p>
       </div>
 
-      <div v-else class="overflow-x-auto">
-        <table class="w-full text-left text-sm text-slate-600">
-          <thead class="bg-slate-50 text-slate-700 text-xs uppercase">
-            <tr>
-              <th class="py-3 px-4 whitespace-nowrap">বইয়ের নাম</th>
+      <!-- Book Cards -->
 
-              <th class="py-3 px-4 whitespace-nowrap">লেখক ও ক্যাটাগরি</th>
+      <div v-else class="p-4 sm:p-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div
+            v-for="wish in wishlists"
+            :key="wish.id"
+            class="bg-white rounded-xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition duration-300 flex flex-col"
+          >
+            <!-- Book Image -->
 
-              <th class="py-3 px-4 whitespace-nowrap">অবস্থা</th>
-
-              <th class="py-3 px-4 text-right whitespace-nowrap">অ্যাকশন</th>
-            </tr>
-          </thead>
-
-          <tbody class="divide-y divide-slate-100">
-            <tr
-              v-for="wish in wishlists"
-              :key="wish.id"
-              class="hover:bg-slate-50/70 transition"
+            <div
+              class="relative bg-slate-100 h-56 flex items-center justify-center p-4"
             >
-              <td class="py-3 px-4 min-w-[150px]">
-                <div class="font-semibold text-slate-800">
-                  {{ wish.book?.title }}
-                </div>
-              </td>
+              <img
+                v-if="wish.book?.cover_image"
+                :src="
+                  wish.book.cover_image.startsWith('http')
+                    ? wish.book.cover_image
+                    : storageUrl + wish.book.cover_image
+                "
+                :alt="wish.book?.title"
+                class="w-full h-full object-contain"
+                loading="lazy"
+              />
 
-              <td class="py-3 px-4 text-xs min-w-[150px]">
-                {{ wish.book?.author }}
+              <div
+                v-else
+                class="flex flex-col items-center justify-center text-slate-400"
+              >
+                <span class="text-5xl mb-2">📚</span>
+                <span class="text-xs">Book Cover</span>
+              </div>
 
-                <span class="text-slate-300"> • </span>
+              <!-- Favorite Badge -->
 
-                {{ wish.book?.category?.name }}
-              </td>
+              <span
+                class="absolute top-3 right-3 bg-white text-rose-500 rounded-full w-9 h-9 flex items-center justify-center shadow-sm text-lg"
+              >
+                ♥
+              </span>
+            </div>
 
-              <td class="py-3 px-4 whitespace-nowrap">
+            <!-- Book Information -->
+
+            <div class="p-4 flex flex-col flex-1">
+              <!-- Category -->
+
+              <span
+                class="inline-block self-start px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-semibold mb-3"
+              >
+                {{ wish.book?.category?.name || "Uncategorized" }}
+              </span>
+
+              <!-- Title -->
+
+              <h3 class="text-base font-bold text-slate-800 mb-1 line-clamp-2">
+                {{ wish.book?.title }}
+              </h3>
+
+              <!-- Author -->
+
+              <p class="text-xs text-slate-500 mb-3">
+                By {{ wish.book?.author || "Unknown Author" }}
+              </p>
+
+              <!-- Rating & Review -->
+              <button
+                v-if="wish.book"
+                @click="openBookReviews(wish.book)"
+                class="flex items-center gap-1 w-fit text-[13px] leading-5 text-amber-500 hover:text-amber-600 mb-3 transition"
+              >
+                <span>★</span>
+
+                <span class="font-bold">
+                  {{
+                    wish.book.reviews_avg_rating
+                      ? Number(wish.book.reviews_avg_rating).toFixed(1)
+                      : "নতুন"
+                  }}
+                </span>
+
+                <span class="text-xs text-slate-400">
+                  ({{ wish.book.reviews_count || 0 }} রিভিউ)
+                </span>
+              </button>
+
+              <!-- Availability -->
+
+              <div class="mb-4 mt-auto">
                 <span
                   v-if="wish.book?.available_copies > 0"
-                  class="text-xs text-emerald-600 font-bold"
+                  class="inline-flex items-center gap-1 text-xs text-emerald-600 font-semibold"
                 >
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                   মজুদ আছে ({{ wish.book?.available_copies }} কপি)
                 </span>
 
-                <span v-else class="text-xs text-red-500 font-semibold">
+                <span
+                  v-else
+                  class="inline-flex items-center gap-1 text-xs text-red-500 font-semibold"
+                >
+                  <span class="w-2 h-2 rounded-full bg-red-500"></span>
                   স্টক শেষ
                 </span>
-              </td>
+              </div>
 
-              <td class="py-3 px-4 text-right whitespace-nowrap">
-                <div class="flex justify-end items-center gap-3">
-                  <button
-                    v-if="wish.book?.available_copies > 0"
-                    @click="handleClaimReservedBook(wish.book_id)"
-                    class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
-                  >
-                    পড়ার আবেদন
-                  </button>
+              <!-- Action Buttons -->
 
-                  <button
-                    @click="handleRemoveWishlist(wish.book_id)"
-                    class="text-xs text-red-500 hover:text-red-700 font-semibold transition"
-                  >
-                    সরিয়ে ফেলুন
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <Pagination
-          :meta="pagination.wishlist"
-          @page-change="handlePageChange('wishlist', $event)"
-        />
+              <div class="flex gap-2">
+                <button
+                  v-if="wish.book?.available_copies > 0"
+                  @click="handleClaimReservedBook(wish.book_id)"
+                  class="flex-1 bg-[#142b4a] hover:bg-[#286090] text-white py-2.5 rounded-lg text-xs font-semibold transition"
+                >
+                  বই সংগ্রহ করুন
+                </button>
+
+                <button
+                  @click="handleRemoveWishlist(wish.book_id)"
+                  class="flex-1 bg-rose-50 hover:bg-rose-100 text-rose-600 py-2.5 rounded-lg text-xs font-semibold transition"
+                >
+                  ♥ সরিয়ে ফেলুন
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pagination -->
+
+        <div class="mt-6">
+          <Pagination
+            :meta="pagination.wishlist"
+            @page-change="handlePageChange('wishlist', $event)"
+          />
+        </div>
       </div>
     </div>
 
