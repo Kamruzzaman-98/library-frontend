@@ -414,10 +414,12 @@ onMounted(() => {
     >
       <!-- Wishlist Header -->
 
-      <div class="px-4 sm:px-6 py-5 border-b border-slate-100">
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-100">
         <div class="flex justify-between items-center flex-wrap gap-2">
           <div>
-            <h2 class="text-lg font-bold text-slate-800">❤️ আমার পছন্দের বই</h2>
+            <h2 class="text-base font-bold text-slate-800">
+              ❤️ আমার পছন্দের বই
+            </h2>
 
             <p class="text-xs text-slate-500 mt-1">
               আপনার পছন্দের বইগুলো এখানে সংরক্ষিত রয়েছে।
