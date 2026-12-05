@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from "vue";
+import { ref, onMounted, watch, onUnmounted } from "vue";
 import { Heart } from "lucide-vue-next";
 import apiClient from "../api/axios";
 import { useAuthStore } from "../stores/auth";
@@ -21,21 +21,21 @@ const requestingBookId = ref(null);
 const toast = useToastStore();
 const reservingBookId = ref(null);
 
-const wishlistedBookIds = ref([]);
+const wishlistedBookIds = ref(new Set());
 const wishlistLoadingId = ref(null);
 
 const fetchMyWishlistIds = async () => {
   if (!authStore.isAuthenticated) {
-    wishlistedBookIds.value = [];
+    wishlistedBookIds.value = new Set();
     return;
   }
 
   try {
-    const res = await apiClient.get("/my-wishlist");
+    const res = await apiClient.get("/my-wishlist/ids");
 
-    wishlistedBookIds.value = res.data.data.map((item) => Number(item.book_id));
+    wishlistedBookIds.value = new Set(res.data.data.map(Number));
   } catch (err) {
-    console.error(err);
+    console.error("Wishlist IDs Load Error:", err);
   }
 };
 
@@ -45,28 +45,30 @@ const handleToggleWishlist = async (bookId) => {
     return;
   }
 
-  if (wishlistLoadingId.value === bookId) return;
+  const id = Number(bookId);
 
-  wishlistLoadingId.value = bookId;
+  if (wishlistLoadingId.value === id) return;
+
+  wishlistLoadingId.value = id;
 
   try {
     const res = await apiClient.post("/wishlist/toggle", {
-      book_id: bookId,
+      book_id: id,
     });
 
+    const updatedIds = new Set(wishlistedBookIds.value);
+
     if (res.data.added) {
-      if (!wishlistedBookIds.value.includes(Number(bookId))) {
-        wishlistedBookIds.value.push(Number(bookId));
-      }
+      updatedIds.add(id);
     } else {
-      wishlistedBookIds.value = wishlistedBookIds.value.filter(
-        (id) => id !== bookId,
-      );
+      updatedIds.delete(id);
     }
+
+    wishlistedBookIds.value = updatedIds;
 
     toast.success(res.data.message);
   } catch (err) {
-    toast.error("উইশলিস্ট আপডেট করা যায়নি!");
+    toast.error(err.response?.data?.message || "উইশলিস্ট আপডেট করা যায়নি!");
   } finally {
     wishlistLoadingId.value = null;
   }
@@ -176,8 +178,18 @@ const openBookReviews = async (book) => {
   }
 };
 
+let searchTimer = null;
+
 watch([search, selectedCategory], () => {
-  fetchBooks(1);
+  clearTimeout(searchTimer);
+
+  searchTimer = setTimeout(() => {
+    fetchBooks(1);
+  }, 400);
+});
+
+onUnmounted(() => {
+  clearTimeout(searchTimer);
 });
 
 onMounted(() => {
@@ -258,21 +270,20 @@ onMounted(() => {
             <span class="text-xs mt-2">কভার ছবি নেই</span>
           </div>
 
-          <!-- Wishlist -->
           <button
             @click.stop="handleToggleWishlist(book.id)"
-            class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-red-50 transition"
+            :disabled="wishlistLoadingId === Number(book.id)"
+            class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-red-50 transition disabled:opacity-50"
             :title="
-              wishlistedBookIds.includes(Number(book.id))
+              wishlistedBookIds.has(Number(book.id))
                 ? 'পছন্দের তালিকা থেকে সরান'
                 : 'পছন্দের তালিকায় রাখুন'
             "
-            :disabled="wishlistLoadingId === book.id"
           >
             <Heart
-              class="w-5 h-5"
+              class="w-5 h-5 transition-colors duration-200"
               :class="
-                wishlistedBookIds.includes(Number(book.id))
+                wishlistedBookIds.has(Number(book.id))
                   ? 'fill-red-500 text-red-500'
                   : 'text-slate-400'
               "
