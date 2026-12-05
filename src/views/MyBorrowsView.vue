@@ -12,6 +12,7 @@ const toast = useToastStore();
 const records = ref([]);
 const reservations = ref([]);
 const loading = ref(false);
+const reservingBookId = ref(null);
 const wishlists = ref([]);
 const activeTab = ref("borrows");
 
@@ -197,6 +198,28 @@ const handleClaimReservedBook = async (bookId) => {
     await fetchData("borrows");
   } catch (error) {
     toast.error(error.response?.data?.message || "আবেদন সম্পন্ন করা যায়নি!");
+  }
+};
+
+const handleReserveBook = async (bookId) => {
+  if (reservingBookId.value === bookId) return;
+
+  reservingBookId.value = bookId;
+
+  try {
+    const res = await apiClient.post("/reservations", {
+      book_id: bookId,
+    });
+
+    toast.success(res.data.message);
+
+    await fetchData("wishlist");
+  } catch (error) {
+    toast.error(
+      error.response?.data?.message || "রিজার্ভেশন সম্পন্ন করা যায়নি!",
+    );
+  } finally {
+    reservingBookId.value = null;
   }
 };
 
@@ -566,6 +589,8 @@ onMounted(() => {
               <!-- Action Buttons -->
 
               <div class="flex gap-2">
+                <!-- Stock Available: Borrow Request -->
+
                 <button
                   v-if="wish.book?.available_copies > 0"
                   @click="handleClaimReservedBook(wish.book_id)"
@@ -573,6 +598,23 @@ onMounted(() => {
                 >
                   বই সংগ্রহ করুন
                 </button>
+
+                <!-- Stock Out: Reservation / Waitlist -->
+
+                <button
+                  v-else
+                  @click="handleReserveBook(wish.book_id)"
+                  :disabled="reservingBookId === wish.book_id"
+                  class="flex-1 bg-[#ffbd59] hover:bg-amber-500 disabled:opacity-50 text-[#142b4a] py-2.5 rounded-lg text-xs font-bold transition"
+                >
+                  {{
+                    reservingBookId === wish.book_id
+                      ? "রিজার্ভ হচ্ছে..."
+                      : "রিজার্ভ করুন"
+                  }}
+                </button>
+
+                <!-- Remove Wishlist -->
 
                 <button
                   @click="handleRemoveWishlist(wish.book_id)"
