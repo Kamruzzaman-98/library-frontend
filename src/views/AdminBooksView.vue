@@ -14,7 +14,6 @@ const books = ref([]);
 const loading = ref(false);
 const submitting = ref(false);
 
-// ফিল্টারিং ও প্যাজিনেশন স্টেট
 const searchQuery = ref("");
 const selectedCategoryFilter = ref("");
 const availableOnlyFilter = ref(false);
@@ -40,12 +39,10 @@ const handleExportBooks = async () => {
   }
 };
 
-// মডাল স্টেট
 const isAddModalOpen = ref(false);
 const isEditModalOpen = ref(false);
 const editingBookId = ref(null);
 
-// Category Modal State
 const isCategoryAddModalOpen = ref(false);
 const isCategoryEditModalOpen = ref(false);
 const editingCategoryId = ref(null);
@@ -57,19 +54,16 @@ const openAddCategoryModal = () => {
   isCategoryAddModalOpen.value = true;
 };
 
-// Category Edit Form
 const editCategoryForm = reactive({
   name: "",
   description: "",
 });
 
-// ক্যাটাগরি ফর্ম
 const categoryForm = reactive({
   name: "",
   description: "",
 });
 
-// বই যোগ করার ফর্ম
 const bookForm = reactive({
   category_id: "",
   title: "",
@@ -82,7 +76,6 @@ const bookForm = reactive({
 });
 const coverImageFile = ref(null);
 
-// বই এডিট ফর্ম
 const editForm = reactive({
   category_id: "",
   title: "",
@@ -94,7 +87,6 @@ const editForm = reactive({
 });
 const editCoverFile = ref(null);
 
-// ক্যাটাগরি ফেচ
 const fetchCategories = async () => {
   try {
     const res = await apiClient.get("/categories");
@@ -104,7 +96,6 @@ const fetchCategories = async () => {
   }
 };
 
-// বই ফেচ (সার্চ, ফিল্টার ও প্যাজিনেশন সহ)
 const fetchBooks = async (page = 1) => {
   loading.value = true;
   try {
@@ -128,7 +119,6 @@ const fetchBooks = async (page = 1) => {
   }
 };
 
-// ফিল্টার বদলালে ১ নং পেজ থেকে ডেটা লোড হবে (Debounce সহ)
 let searchTimeout = null;
 watch([searchQuery, selectedCategoryFilter, availableOnlyFilter], () => {
   clearTimeout(searchTimeout);
@@ -148,7 +138,6 @@ onMounted(async () => {
   await Promise.all([fetchCategories(), fetchBooks()]);
 });
 
-// Add Modal ওপেন
 const openAddModal = () => {
   Object.assign(bookForm, {
     category_id: "",
@@ -164,7 +153,6 @@ const openAddModal = () => {
   isAddModalOpen.value = true;
 };
 
-// বই সেভ
 const handleSaveBook = async () => {
   submitting.value = true;
   try {
@@ -190,7 +178,6 @@ const handleSaveBook = async () => {
   }
 };
 
-// Edit Modal ওপেন
 const openEditModal = (book) => {
   editingBookId.value = book.id;
   Object.assign(editForm, {
@@ -206,7 +193,6 @@ const openEditModal = (book) => {
   isEditModalOpen.value = true;
 };
 
-// বই আপডেট
 const handleUpdateBook = async () => {
   submitting.value = true;
   try {
@@ -236,7 +222,6 @@ const handleUpdateBook = async () => {
   }
 };
 
-// বই ডিলিট
 const handleDeleteBook = async (id) => {
   if (!confirm("আপনি কি নিশ্চিত এই বইটি তালিকা থেকে মুছে ফেলতে চান?")) return;
   try {
@@ -248,7 +233,6 @@ const handleDeleteBook = async (id) => {
   }
 };
 
-// Category Edit Modal Open
 const openEditCategoryModal = (category) => {
   editingCategoryId.value = category.id;
 
@@ -260,24 +244,19 @@ const openEditCategoryModal = (category) => {
   isCategoryEditModalOpen.value = true;
 };
 
-// ক্যাটাগরি সেভ
-
 const handleSaveCategory = async () => {
   submitting.value = true;
 
   try {
-    const response = await apiClient.post("/categories", categoryForm);
+    const response = await apiClient.post("admin/categories", categoryForm);
 
     toast.success(response.data.message);
 
-    // Form Reset
     categoryForm.name = "";
     categoryForm.description = "";
 
-    // Add Modal Close
     isCategoryAddModalOpen.value = false;
 
-    // Refresh Categories
     await fetchCategories();
   } catch (error) {
     toast.error(error.response?.data?.message || "ক্যাটাগরি যুক্ত করা যায়নি!");
@@ -286,13 +265,12 @@ const handleSaveCategory = async () => {
   }
 };
 
-// Category Update
 const handleUpdateCategory = async () => {
   submitting.value = true;
 
   try {
     const res = await apiClient.post(
-      `/categories/${editingCategoryId.value}`,
+      `admin/categories/${editingCategoryId.value}`,
       editCategoryForm,
     );
 
@@ -313,7 +291,6 @@ const handleUpdateCategory = async () => {
   }
 };
 
-// ক্যাটাগরি ডিলিট
 const handleDeleteCategory = async (id) => {
   if (
     !confirm(
@@ -322,7 +299,7 @@ const handleDeleteCategory = async (id) => {
   )
     return;
   try {
-    const res = await apiClient.delete(`/categories/${id}`);
+    const res = await apiClient.delete(`admin/categories/${id}`);
     toast.success(res.data.message);
     await Promise.all([fetchCategories(), fetchBooks(1)]);
   } catch (error) {
