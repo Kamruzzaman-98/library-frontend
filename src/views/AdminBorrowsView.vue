@@ -3,6 +3,7 @@ import { ref, reactive, onMounted } from "vue";
 import apiClient from "../api/axios";
 import { useToastStore } from "../stores/toast";
 import { downloadCsvReport } from "../utils/downloadReport";
+import Pagination from "../components/Pagination.vue";
 
 const toast = useToastStore();
 const activeTab = ref("borrows");
@@ -11,6 +12,9 @@ const borrows = ref([]);
 const reservations = ref([]);
 const loading = ref(false);
 const filterStatus = ref("");
+
+const borrowPaginationMeta = ref(null);
+const reservationPaginationMeta = ref(null);
 const exporting = ref(false);
 
 // Walk-in Direct Issue Modal স্টেট
@@ -25,34 +29,77 @@ const selectedBook = ref(null);
 const issueDays = ref(14);
 const issuingDirect = ref(false);
 
-const fetchBorrows = async () => {
+const fetchBorrows = async (page = 1) => {
   loading.value = true;
+
   try {
-    const params = {};
-    if (filterStatus.value) params.status = filterStatus.value;
+    const params = {
+      page,
+      per_page: 15,
+    };
+
+    if (filterStatus.value) {
+      params.status = filterStatus.value;
+    }
+
     const res = await apiClient.get("/admin/borrows", { params });
+
     borrows.value = res.data.data.data;
+
+    borrowPaginationMeta.value = {
+      current_page: res.data.data.current_page,
+      last_page: res.data.data.last_page,
+      total: res.data.data.total,
+      from: res.data.data.from,
+      to: res.data.data.to,
+    };
   } catch (error) {
     console.error("ইস্যু হিস্ট্রি এরর:", error);
+
+    borrows.value = [];
+    borrowPaginationMeta.value = null;
   } finally {
     loading.value = false;
   }
 };
 
-const fetchReservations = async () => {
+const fetchReservations = async (page = 1) => {
   try {
-    const res = await apiClient.get("/admin/reservations");
-    reservations.value = res.data.data;
+    const params = {
+      page,
+      per_page: 15,
+    };
+
+    const res = await apiClient.get("/admin/reservations", { params });
+
+    reservations.value = res.data.data.data;
+
+    reservationPaginationMeta.value = {
+      current_page: res.data.data.current_page,
+      last_page: res.data.data.last_page,
+      total: res.data.data.total,
+      from: res.data.data.from,
+      to: res.data.data.to,
+    };
   } catch (error) {
     console.error("রিজার্ভেশন লোড এরর:", error);
+
+    reservations.value = [];
+    reservationPaginationMeta.value = null;
   }
 };
 
+const handleBorrowPageChange = (page) => {
+  fetchBorrows(page);
+};
+
+const handleReservationPageChange = (page) => {
+  fetchReservations(page);
+};
 onMounted(async () => {
   await Promise.all([fetchBorrows(), fetchReservations()]);
 });
 
-// Walk-in Modal ওপেন
 const openDirectIssueModal = () => {
   memberSearchQuery.value = "";
   searchedMembers.value = [];
@@ -363,6 +410,14 @@ const handleIssueFromReservation = async (reservationId) => {
           </tbody>
         </table>
       </div>
+      <!-- Borrows Pagination -->
+      <div class="p-4 border-t border-slate-100">
+        <Pagination
+          v-if="borrowPaginationMeta"
+          :meta="borrowPaginationMeta"
+          @page-change="handleBorrowPageChange"
+        />
+      </div>
     </div>
 
     <!-- ==================== ট্যাব ২: ওয়েটিং লিস্ট ==================== -->
@@ -449,6 +504,14 @@ const handleIssueFromReservation = async (reservationId) => {
             </tr>
           </tbody>
         </table>
+      </div>
+      <!-- Reservations Pagination -->
+      <div class="p-4 border-t border-slate-100">
+        <Pagination
+          v-if="reservationPaginationMeta"
+          :meta="reservationPaginationMeta"
+          @page-change="handleReservationPageChange"
+        />
       </div>
     </div>
 
