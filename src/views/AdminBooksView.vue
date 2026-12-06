@@ -274,7 +274,7 @@ const handleUpdateCategory = async () => {
   submitting.value = true;
 
   try {
-    const res = await apiClient.post(
+    const res = await apiClient.put(
       `admin/categories/${editingCategoryId.value}`,
       editCategoryForm,
     );
