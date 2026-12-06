@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, watch } from "vue";
 import apiClient from "../api/axios";
 import { useToastStore } from "../stores/toast";
 import { downloadCsvReport } from "../utils/downloadReport";
+import Pagination from "../components/Pagination.vue";
 
 const toast = useToastStore();
 const storageUrl =
@@ -117,6 +118,10 @@ const fetchBooks = async (page = 1) => {
   } finally {
     loading.value = false;
   }
+};
+
+const handlePageChange = (page) => {
+  fetchBooks(page);
 };
 
 let searchTimeout = null;
@@ -510,32 +515,17 @@ const handleDeleteCategory = async (id) => {
         </table>
       </div>
 
-      <!-- Pagination Controls -->
-      <div
-        v-if="pagination.last_page > 1"
-        class="flex items-center justify-between pt-2 text-sm text-slate-600"
-      >
-        <div>
-          পৃষ্ঠা <strong>{{ pagination.current_page }}</strong> /
-          {{ pagination.last_page }} (মোট {{ pagination.total }} টি বই)
-        </div>
-        <div class="flex space-x-2">
-          <button
-            @click="fetchBooks(pagination.current_page - 1)"
-            :disabled="pagination.current_page <= 1"
-            class="px-3 py-1.5 border rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            &larr; পূর্ববর্তী
-          </button>
-          <button
-            @click="fetchBooks(pagination.current_page + 1)"
-            :disabled="pagination.current_page >= pagination.last_page"
-            class="px-3 py-1.5 border rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            পরবর্তী &rarr;
-          </button>
-        </div>
-      </div>
+      <!-- Reusable Pagination Component -->
+      <Pagination
+        :meta="{
+          ...pagination,
+          from: books.length ? (pagination.current_page - 1) * 10 + 1 : 0,
+          to: books.length
+            ? (pagination.current_page - 1) * 10 + books.length
+            : 0,
+        }"
+        @page-change="handlePageChange"
+      />
     </div>
 
     <!-- ==================== ২. ক্যাটাগরি ম্যানেজমেন্ট ট্যাব ==================== -->
